@@ -1,0 +1,99 @@
+# Step 0: Starting point
+
+*Started 2026-12-29*
+
+## Goal
+
+Know that the tools work before writing any code. Done when the .NET SDK runs and a local model answers in `ollama run`.
+
+## Versions found today
+
+| Package | Version | Note |
+|---|---|---|
+| XenoAtom.Terminal.UI | 3.13.0 | Built for .NET 10, usable from .NET 11 |
+| OllamaSharp | 5.5.7 | Brings in Microsoft.Extensions.AI 11.1.0 or later |
+| Microsoft.Extensions.AI | 11.1.0 | Supports .NET 11 |
+
+## This machine
+
+| Item | Value |
+|---|---|
+| .NET SDK | 11.0.101 |
+| Ollama version | 0.40.26 |
+| Processor | Intel Core Ultra 7 255H |
+| Memory | 32 GB DDR5 |
+| GPU | Intel Arc 140T, built into the processor. It has no memory of its own and shares the 32 GB |
+| Does Ollama use the GPU? | Yes, `ollama ps` shows 100% GPU for the models in use |
+| Terminal | *To fill in* |
+| Models | Many custom Modelfiles, mostly based on gemma4:e4b and qwen3.5:4b, plus a smollm2 variant for quick tests |
+
+## Ollama settings
+
+| Variable | Value | What it does |
+|---|---|---|
+| `OLLAMA_IGPU_ENABLE` | `1` | Allows the built-in GPU. Without it, Ollama skips Intel integrated graphics |
+| `OLLAMA_VULKAN` | `1` | Uses the Vulkan driver for the GPU. Already the default on Windows, so harmless |
+| `OLLAMA_CONTEXT_LENGTH` | `8192` | Default context size when neither the Modelfile nor the request sets one |
+| `OLLAMA_FLASH_ATTENTION` | `1` | Saves memory. Needed for the next setting |
+| `OLLAMA_KV_CACHE_TYPE` | `q8_0` | Stores the context in 8 bits instead of 16, which saves memory. See the experiment below |
+
+**Keep checking:** run `ollama ps` after changing the model or the context size. A larger context takes more memory, and what does not fit moves to the processor.
+
+## Experiment: is the 8-bit context worth it?
+
+*Not done yet. Do it before step 7.*
+
+Someone measured both settings on the same processor and GPU, with a model based on qwen3.5:4b, a 32k context and a prompt of 12,100 tokens (Ollama 0.40.19, one request at a time):
+
+| | 8-bit (`q8_0`) | 16-bit (`f16`, the default) |
+|---|---|---|
+| Reading the prompt | 150 tokens/s | 332 tokens/s |
+| Time before the first word | about 80 seconds | about 35 seconds |
+| Memory | 3.5 GiB | 3.9 GiB |
+
+If that holds here, 16-bit is twice as fast at reading for about half a GiB more. It is one person's test on an older version, so measure it:
+
+1. Take a text file of about 15 KB. That is long enough to measure and still fits in 8k.
+2. Run `Get-Content .\long.txt -Raw | ollama run <model> --verbose "Summarise this"` and write down **prompt eval rate** and **eval rate**.
+3. Quit Ollama, set `OLLAMA_KV_CACHE_TYPE` to `f16`, start Ollama, and repeat step 2 with the same file.
+4. Compare. Also look at the memory in `ollama ps`.
+
+| | 8-bit | 16-bit |
+|---|---|---|
+| Prompt eval rate | | |
+| Eval rate | | |
+| Size in `ollama ps` | | |
+
+Source: [measurements](https://github.com/gonicolas12/My_AI/pull/71)
+
+## Worth knowing before starting
+
+**The context is 8k by default.** This comes from `OLLAMA_CONTEXT_LENGTH`. A Modelfile that sets `num_ctx` overrides it, and so does a request that sets a size. 8k is fine for steps 1 to 12. Tools need more, because every file the model reads takes up room. Ollama's documentation advises at least 64,000 tokens for agents, but 32k is a more realistic start on this laptop. This is why step 7 sets the size and step 8 shows how full it is.
+
+**The models support tools.** The Ollama library lists tool support for gemma4, qwen3.5 and smollm2.
+
+| Model | Context limit | Thinking |
+|---|---|---|
+| gemma4:e4b | 128K | Yes |
+| qwen3.5:4b | Not stated on its page | Yes |
+| smollm2 | 8K | No |
+
+These are the most each model can handle. What it actually gets depends on the Modelfile, the request and GPU memory.
+
+**Old thinking should not go back to gemma4.** Its page says to keep only the final answer from earlier turns. OllamaSharp does send thinking back if it is left in the history, so step 8 has to deal with this.
+
+**The screen has one thread.** Terminal.UI objects may only be changed from the thread that runs the app. Text streaming in from a model has to respect that, which is why step 11 is a step of its own.
+
+**Test support shapes the design.** Terminal.UI can run an app in tests without a real terminal, but its documentation says this does not yet cover apps driven by an update callback. Keep this in mind at step 10.
+
+## What happened
+
+The SDK and Ollama are installed, and the models are already in regular use. .NET 11 replaced .NET 10 as the target, because prototypes on it worked well. See decision 1.
+
+## What I learned
+
+*To fill in.*
+
+## Next
+
+Step 1: an empty program that prints one styled line.
