@@ -37,18 +37,50 @@ What stays useful is a habit for our own labels that contain outside text, such 
 
 ## Done when
 
-- [ ] `dotnet run` prints the styled line
-- [ ] The build gives no warnings
-- [ ] You can explain when to use plain text and when to use markup
-- [ ] The first commit contains the code and this entry
+- [x] `dotnet run` prints the styled line
+- [x] The build gives no warnings
+- [x] You can explain when to use plain text and when to use markup
+- [x] The first commit contains the code and this entry
 
 ## What happened
+We added a single package, `XenoAtom.Terminal.UI` and, as a transative dependency,
+the `XenoAtom.Terminal` package as well. We used the `Terminal.WriteMarkupLine` to
+send a marked-up line (using the XenoAtom markup syntax) and additionally we compared
+it with `Terminal.WriteLine` to see what happens with *unescaped* output (such
+as `items[0].Name` for example). 
 
-*To fill in.*
+When using `WriteMarkupLine` with unescaped output,
+the square brackets are likely to be interpreted as styling instructions. It's
+unlikely that the output will correct and most likely that chunks will be missing.
+This is not an issue when using the *raw* `WriteLine` method.
+
+When putting markup content in a variable everything works as expected, it is
+rendered corretly by the `WriteMarkupLine` method and the formatting *tags* (between
+the square brackets) are preserved.
 
 ## What I learned
+The `XenoAtom.Terminal.UI` package depends on `XenoAtom.Terminal` so it does not
+need to be added separately. Only add it explicitly if you solely depend on that
+particular package. Never send untrusted (dynamic) or potentially breaking output
+into a markup component or output.
 
-*To fill in.*
+Markup is the *styling language* as used by **XenoAtom** (and similar toolkits)
+and having spurious square brackets in your output can definitely trip it up.
+Use `WriteLine` instead or a proper formatter tool that deals gracefully with
+unexpected square-bracketed output.
+
+Be weary of building up dynamic styles because they might not behave like you
+expect them to behave. I'm particularly thrown off by this example:
+```csharp
+var message = "[bold]";
+var s = $"[red]{message}[/]";
+Terminal.WriteMarkupLine(s);
+```
+
+And I feel like I still don't really have my head wrapped around it.
+
+I also learned that there is quite a lot to learn if you think deeply enough 
+about just a few lines of code and try all kinds of unexpected codepaths.
 
 ## Next
 
