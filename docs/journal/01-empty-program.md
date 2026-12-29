@@ -83,12 +83,13 @@ Be wary of building up dynamic styles because they might **not** behave like you
 **expect them to behave**. In other words, if you use markup, make sure the tags
 are processed where you expected them to be processed. If you dynamically build up 
 a string first, the markup processor might not recognize it as a variable 
-anymore and thus treat it as a markup tag instead of a interpolated variable.
+anymore and thus treat it as a markup tag instead of an interpolated value.
 
-If you pipe the output to a file, the ANSI codes will be omitted and the output 
-will be plain text. This seems to be a decent way to check if your output is correct 
-and not broken by markup tags or any spurious square brackets. If you see ANSI codes
-in your output file, something is wrong.
+If you pipe the output to a file, the library leaves out the colours and keeps only
+the text. That makes missing text easy to spot: `items[0].Name` became `items.Name`,
+and the `[red][bold][/]` example became an empty line. So `.Name` was never lost, only
+printed in black. The absence of ANSI codes says nothing about whether the markup is
+correct, because they are left out either way.
 
 ## Follow-up: why the example prints an empty line
 
