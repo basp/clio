@@ -14,13 +14,13 @@ It also gives us C# 15, including union types: a value that is exactly one of a 
 
 ### Earlier version: target .NET 10
 
-*2026-12-29, proposed, replaced the same day*
+*2026-12-29, rejected, replaced the same day*
 
 XenoAtom.Terminal.UI targets `net10.0`. .NET 11 is also out, but both versions are supported until 14 November 2028, so moving to 11 would not buy extra support time.
 
 ## 2. Use `IChatClient` for chat, and OllamaSharp only for Ollama matters
 
-*2026-12-29, proposed*
+*2026-12-29, decided*
 
 OllamaSharp offers two ways to chat: its own `Chat` class, and the `IChatClient` interface from Microsoft.Extensions.AI. `Chat` is quicker to start with, but it keeps the history and runs the tools for you, and those are the parts a harness exists to control.
 
@@ -32,7 +32,7 @@ This also makes testing easier, because a fake `IChatClient` is small.
 
 ## 3. Write the tool loop by hand first
 
-*2026-12-29, proposed*
+*2026-12-29, decided*
 
 Microsoft.Extensions.AI can run tools automatically. The loop is the heart of a harness, so step 13 writes it by hand. After step 16, compare it with the built-in version and choose.
 
@@ -40,7 +40,9 @@ Microsoft.Extensions.AI can run tools automatically. The loop is the heart of a 
 
 ## 4. Start inline, move to full screen at step 10
 
-*2026-12-29, proposed*
+*2026-12-29, to be decided*
+
+Reconsider full screen at step 10. We might not need it.
 
 Steps 1 to 8 print to the normal terminal, which keeps attention on the model. Step 10 moves to a full-screen layout, because the library's scrolling conversation view and prompt editor suit it well.
 
@@ -50,7 +52,7 @@ The cost is that a full-screen app does not leave the conversation in the termin
 
 ## 5. Add structure only when a step needs it
 
-*2026-12-29, proposed*
+*2026-12-29, decided*
 
 One project, no dependency injection container and no configuration framework at the start. The second project arrives at step 9, because tests need it.
 
@@ -58,7 +60,7 @@ One project, no dependency injection container and no configuration framework at
 
 ## 6. Three models, each with a job
 
-*2026-12-29, proposed*
+*2026-12-29, decided*
 
 | Model | Job |
 |---|---|
@@ -74,7 +76,9 @@ Testing on two model families shows whether a problem is in our code or in one m
 
 ## 7. Respect the Modelfile
 
-*2026-12-29, proposed*
+*2026-12-29, to be decided*
+
+NOTE: We might want to model agents more dynamically, for example with a database of instructions. We should consider this when the time comes.
 
 Many of the installed models are custom, with their own settings. Ollama applies a Modelfile's settings first, and anything sent with a request replaces them. A system message in the conversation likewise replaces the Modelfile's `SYSTEM` text.
 

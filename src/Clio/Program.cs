@@ -3,7 +3,7 @@
 // Works - of course, textbook example.
 Terminal.WriteMarkupLine("[yellow]Hello[/][bold],[/] [cyan]world[/][bold]![/]");
 
-// Output lost, square brackets interpreted as markup.
+// `[0]` is interpreted as a color (black) so output appears empty.
 Terminal.WriteMarkupLine("items[0].Name");
 
 // Works as expected, markup output as plain text.
