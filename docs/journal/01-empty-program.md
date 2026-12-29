@@ -54,9 +54,22 @@ the square brackets are likely to be interpreted as styling instructions. It's
 unlikely that the output will correct and most likely that chunks will be missing.
 This is not an issue when using the *raw* `WriteLine` method.
 
-When putting markup content in a variable everything works as expected, it is
-rendered corretly by the `WriteMarkupLine` method and the formatting *tags* (between
-the square brackets) are preserved.
+When putting markup content in a variable things get a bit tricky. Something
+like:
+```csharp
+var message = "[bold]";
+Terminal.WriteMarkupLine($"[red]{message}[/]");
+```
+Works as expected, and will properly output `[bold]` in red. However, something 
+like this doesn't work as one might expect:
+```csharp
+var message = "[bold]";
+var s = $"[red]{message}[/]";
+Terminal.WriteMarkupLine(s);
+```
+When `s` arrives at the `WriteMarkupLine(string)` overload, it's already a completed string and that particular overload `WriteMarkupLine` doesn't recognize it as a 
+variable anymore. This means it will be rendered as a markup tag and thus this 
+particular markup will end up as an empty string.
 
 ## What I learned
 The `XenoAtom.Terminal.UI` package depends on `XenoAtom.Terminal` so it does not
@@ -76,11 +89,6 @@ var message = "[bold]";
 var s = $"[red]{message}[/]";
 Terminal.WriteMarkupLine(s);
 ```
-
-And I feel like I still don't really have my head wrapped around it.
-
-I also learned that there is quite a lot to learn if you think deeply enough 
-about just a few lines of code and try all kinds of unexpected codepaths.
 
 ## Next
 
