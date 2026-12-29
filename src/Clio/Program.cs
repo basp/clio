@@ -1,21 +1,28 @@
-﻿using XenoAtom.Terminal;
+﻿using Humanizer;
+using OllamaSharp;
+using XenoAtom.Terminal;
 
-// Works - of course, textbook example.
-Terminal.WriteMarkupLine("[yellow]Hello[/][bold],[/] [cyan]world[/][bold]![/]");
+const string OllamaBaseUrl = "https://example.com";
+using var ollama = new OllamaApiClient(OllamaBaseUrl);
 
-// `[0]` is interpreted as a color (black) so output appears empty.
-Terminal.WriteMarkupLine("items[0].Name");
+try
+{
+    var models = await ollama.ListLocalModelsAsync();
+    foreach(var m in models.OrderByDescending(x => x.ModifiedAt))
+    {
+        var size = m.Size.Bytes().Humanize();
+        Terminal.WriteLine(
+            $"Model: {m.Name}, Size: {size}");
+    }
 
-// Works as expected, markup output as plain text.
-Terminal.WriteLine("items[0].Name");
-
-// Properly marked up message.
-var message = "[bold]";
-Terminal.WriteMarkupLine($"[red]{message}[/]");
-
-// Hah, this indeed fails, certainly counterintuitive.
-var s = $"[red]{message}[/]";
-Terminal.WriteMarkupLine(s);
-
-// This works fine (no markup of course).
-Terminal.WriteLine($"{message}");
+    return 0;
+}
+catch (HttpRequestException ex)
+{
+    Terminal.WriteLine($"Error connecting to Ollama API: {ex.Message}");
+    Terminal.WriteMarkupLine(
+        $"""
+        [cyan][HINT][/]: Make sure the Ollama API is running and accessible at [bold]{OllamaBaseUrl}[/].
+        """);
+    return 1;
+}

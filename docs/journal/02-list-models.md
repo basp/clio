@@ -48,20 +48,53 @@ Keep it in `Program.cs`. There is no need for classes or settings yet (decision 
 
 ## Done when
 
-- [ ] The list matches `ollama list`
-- [ ] Without Ollama, there is one clear message and no stack trace
-- [ ] The exit code is 0 on success and something else on failure
-- [ ] You can explain why we catch `HttpRequestException` and not `Exception`
-- [ ] The build gives no warnings
-- [ ] The code and this entry are committed
+- [x] The list matches `ollama list`
+- [x] Without Ollama, there is one clear message and no stack trace
+- [x] The exit code is 0 on success and something else on failure
+- [x] You can explain why we catch `HttpRequestException` and not `Exception`
+- [x] The build gives no warnings
+- [x] The code and this entry are committed
 
 ## What happened
 
-*To fill in.*
+We added an invocation using the bare `OllamaApiClient` to request the current local models.
+We explicitly didn't ask for running models because we want to know if **Ollama is runnnig**, not if any
+particular model is warmed up. We added an explicit `try-catch` to catch only `HttpRequestException` so that
+we don't confuse Ollama connection exceptions with any other exception that might occur on our side.
+
+I explicitly choose to use `Humanizer` to deal with value representation in the user interface. Primarely because
+it's pretty good and secondary because it's just very good. It looks like it treats 1KB as 1024 bytes which is 
+not inline with the `ollama list` command which seems to treat 1KB as 1000 bytes. 
+
+> I'm oldschool and refuse stuff like kibibit nomenclature, so I will die on this hill if necessary.
 
 ## What I learned
 
-*To fill in.*
+Catching only `HttpRequestException` is a good idea. It makes it clear that we expect Ollama to be 
+running, and that if it isn't, we can handle it gracefully. It also makes it clear that if we get 
+any other exception, it's a bug in our code. It also makes sure that we are in a good position to send
+a warm-up request (assuming a known model).
+
+Delegating the size formatting to `Humanizer` is a good idea. It makes it clear that we expect to have
+a friendly package. And it relieves us from some work that we really don't want to do ourselves.
+
+Returning non-zero codes on failure is good, I often use PowerShell to run scripts and this might help.
+
+Trying to break it I found that I forgot to interpolate the correct Ollama address in the error message. I fixed that.
+Using a wrong port or website seems to yield the same error message, it tells the user that Ollama cannot be reached at the given uri.
+Without the `try-catch` users would see the raw exception:
+```
+Unhandled exception. System.Net.Http.HttpRequestException: Response status code does not indicate success: 404 (Not Found).
+   at System.Net.Http.HttpResponseMessage.EnsureSuccessStatusCode()
+   at OllamaSharp.OllamaApiClient.EnsureSuccessStatusCodeAsync(HttpResponseMessage response)
+   at OllamaSharp.OllamaApiClient.SendToOllamaAsync(HttpRequestMessage requestMessage, OllamaRequest ollamaRequest, HttpCompletionOption completionOption, CancellationToken cancellationToken)
+   at OllamaSharp.OllamaApiClient.GetAsync[TResponse](String endpoint, CancellationToken cancellationToken)
+   at OllamaSharp.OllamaApiClient.ListLocalModelsAsync(CancellationToken cancellationToken)
+   at Program.<Main>$(String[] args) in D:\dev\clio\src\Clio\Program.cs:line 10
+   at Program.<Main>(String[] args)
+```
+
+Which is not great, but it's also not the end of the world. The new response is much better though.
 
 ## Next
 

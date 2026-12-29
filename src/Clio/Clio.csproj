@@ -9,6 +9,9 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="Humanizer" Version="3.0.10" />
+    <PackageReference Include="Microsoft.Extensions.AI" Version="11.1.0" />
+    <PackageReference Include="OllamaSharp" Version="5.5.7" />
     <PackageReference Include="XenoAtom.Terminal.UI" Version="3.13.0" />
   </ItemGroup>
 
