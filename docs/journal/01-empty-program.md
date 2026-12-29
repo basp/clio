@@ -79,12 +79,16 @@ and having spurious square brackets in your output can definitely trip it up.
 Use `WriteLine` instead or a proper formatter tool that deals gracefully with
 unexpected square-bracketed output.
 
-Be wary of building up dynamic styles because they might not behave like you
-expect them to behave. I'm particularly thrown off by this example:
-```csharp
-var message = "[bold]";
-var s = $"[red]{message}[/]";
-Terminal.WriteMarkupLine(s);
+Be wary of building up dynamic styles because they might **not** behave like you
+**expect them to behave**. In other words, if you use markup, make sure the tags
+are processed where you expected them to be processed. If you dynamically build up 
+a string first, the markup processor might not recognize it as a variable 
+anymore and thus treat it as a markup tag instead of a interpolation variable.
+
+If you pipe the output to a file, the ANSI codes will be omitted and the output 
+will be plain text. This seems to be a decent way to check if your output is correct 
+and not broken by markup tags or any spurious square brackets. If you see ANSI codes
+in your output file, something is wrong.
 ```
 
 ## Follow-up: why the example prints an empty line
@@ -92,6 +96,8 @@ Terminal.WriteMarkupLine(s);
 These two look the same, but the library receives something different:
 
 ```csharp
+var message = "[bold]";
+
 Terminal.WriteMarkupLine($"[red]{message}[/]");   // prints [bold] in red
 
 var s = $"[red]{message}[/]";
