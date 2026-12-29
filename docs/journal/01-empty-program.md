@@ -43,7 +43,7 @@ What stays useful is a habit for our own labels that contain outside text, such 
 - [x] The first commit contains the code and this entry
 
 ## What happened
-We added a single package, `XenoAtom.Terminal.UI` and, as a transative dependency,
+We added a single package, `XenoAtom.Terminal.UI` and, as a transitive dependency,
 the `XenoAtom.Terminal` package as well. We used the `Terminal.WriteMarkupLine` to
 send a marked-up line (using the XenoAtom markup syntax) and additionally we compared
 it with `Terminal.WriteLine` to see what happens with *unescaped* output (such
@@ -51,11 +51,10 @@ as `items[0].Name` for example).
 
 When using `WriteMarkupLine` with unescaped output,
 the square brackets are likely to be interpreted as styling instructions. It's
-unlikely that the output will correct and most likely that chunks will be missing.
+unlikely that the output will be correct and most likely that chunks will be missing.
 This is not an issue when using the *raw* `WriteLine` method.
 
-When putting markup content in a variable things get a bit tricky. Something
-like:
+When putting markup content in a variable things get a bit tricky. Something like:
 ```csharp
 var message = "[bold]";
 Terminal.WriteMarkupLine($"[red]{message}[/]");
@@ -67,9 +66,7 @@ var message = "[bold]";
 var s = $"[red]{message}[/]";
 Terminal.WriteMarkupLine(s);
 ```
-When `s` arrives at the `WriteMarkupLine(string)` overload, it's already a completed string and that particular overload `WriteMarkupLine` doesn't recognize it as a 
-variable anymore. This means it will be rendered as a markup tag and thus this 
-particular markup will end up as an empty string.
+When `s` arrives at the `WriteMarkupLine(string)` overload, it's already a completed string and that particular overload `WriteMarkupLine` doesn't recognize it as a variable anymore. This means it will be rendered as a markup tag and thus this particular markup will end up as an empty string.
 
 ## What I learned
 The `XenoAtom.Terminal.UI` package depends on `XenoAtom.Terminal` so it does not
@@ -82,13 +79,50 @@ and having spurious square brackets in your output can definitely trip it up.
 Use `WriteLine` instead or a proper formatter tool that deals gracefully with
 unexpected square-bracketed output.
 
-Be weary of building up dynamic styles because they might not behave like you
+Be wary of building up dynamic styles because they might not behave like you
 expect them to behave. I'm particularly thrown off by this example:
 ```csharp
 var message = "[bold]";
 var s = $"[red]{message}[/]";
 Terminal.WriteMarkupLine(s);
 ```
+
+## Follow-up: why the example prints an empty line
+
+These two look the same, but the library receives something different:
+
+```csharp
+Terminal.WriteMarkupLine($"[red]{message}[/]");   // prints [bold] in red
+
+var s = $"[red]{message}[/]";
+Terminal.WriteMarkupLine(s);                      // prints an empty line
+```
+
+**It depends on where the `$"..."` goes.** C# does not always turn it into a string straight away. It first looks at what the receiver accepts. `WriteMarkupLine` has two versions: one takes a `string`, the other takes the separate pieces.
+
+- **Directly in the call,** C# picks the version that takes pieces. The library sees which text you typed (`[red]` and `[/]`) and which value was inserted (`[bold]`). It escapes only the inserted value.
+- **Through `var s`,** C# has to make a finished string first: `[red][bold][/]`. Nothing in it shows that `[bold]` came from a variable, so the library treats it as a tag.
+
+The parser then reads `[red][bold][/]` like this:
+
+1. `[red]`: switch to red.
+2. `[bold]`: also switch to bold.
+3. `[/]`: close the most recent tag, which is bold.
+
+There is no text between the tags, so nothing is printed. The library resets the leftover red at the end.
+
+If you do need to build the string first, escape the value yourself with `AnsiMarkup.Escape(message)` from `XenoAtom.Ansi`.
+
+**The same parser explains `items[0].Name`.** Numbers from 0 to 255 are colours, and 0 is black. So `[0]` disappears and `.Name` is printed in black, which is hard to see on a dark background. A tag the parser does not know is printed as it is, so `items[i].Name` comes out fine. That makes this kind of bug easy to miss: it depends on what is between the brackets.
+
+To see it for yourself, print these with `WriteMarkupLine`:
+
+| Text | Expected |
+|---|---|
+| `items[0].Name` | `items`, then `.Name` in black |
+| `items[9].Name` | `items`, then `.Name` in bright red |
+| `items[i].Name` | Unchanged |
+| `items[300].Name` | Unchanged, because 300 is not a colour |
 
 ## Next
 
