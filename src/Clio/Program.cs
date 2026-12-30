@@ -3,7 +3,6 @@ using Humanizer;
 using Microsoft.Extensions.AI;
 using OllamaSharp;
 using XenoAtom.Terminal;
-using XenoAtom.Terminal.UI;
 
 const int DefaultTimeoutSeconds = 100;
 const string UriString = "http://127.0.0.1:11434";
@@ -26,7 +25,6 @@ try
 
     var isFirstUpdate = true;
     var timeToFirstUpdate = "unknown";
-    // var timeToFirstResponse = "unknown";
     List<ChatResponseUpdate> updates = [];
 
     var chunks =
@@ -47,6 +45,16 @@ try
         if (!string.IsNullOrWhiteSpace(textContent?.Text))
         {
             Terminal.WriteLine($"<{textContent.Text.Trim()}>");
+        }
+
+        var reasoning = update.Contents
+            .OfType<TextReasoningContent>();
+
+        foreach (var thought in reasoning)
+        {
+            // Getting some weird output here, not coherent thoughts, more
+            // like tags or instructions. I was expecting thinking content.
+            Terminal.WriteLine(thought.Text);
         }
         
         updates.Add(update);

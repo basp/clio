@@ -49,13 +49,24 @@ You do not have to solve the last two here. Showing the thinking is step 8, and 
 
 - [x] Words appear as they are generated
 - [x] Both times, the token count and the finish reason are shown
-- [ ] Losing the connection halfway gives a clear message
-- [ ] You can explain the difference between `Task` and `IAsyncEnumerable`
-- [ ] The build gives no warnings
-- [ ] The code and this entry are committed
+- [x] Losing the connection halfway gives a clear message
+- [x] You can explain the difference between `Task` and `IAsyncEnumerable`
+- [x] The build gives no warnings
+- [x] The code and this entry are committed
+
+## Answers
+### Markup chunk risks
+Printing each chunk as markup is even riskier because we have no control over how the individual tokens are printed unless we really sanitize them. Chunks might contain all kinds of suspected markup tokens and interlacing them in a streamed response will be a debugging nightmare.
+
+### Task versus `IAsyncEnumerable`
+Task is a promise, and to be honest, nowadays, almost like a primitive in the runtime. It is a delayed result that can be passed around. The API is relatively composable so you can chain and combine them.
 
 ## What I learned
 While the model does seem to get properly layered into dedicated GPU memory, it seems like my computers just can't get the data to the GPU fast enough to *really* give it a good spin. Although `ollama ps` reports 100% GPU most of the time, in task manager, my GPU is barely working. I do see the memory get claimed on a cold start and, it's also properly cleaned when Ollama unloads the model. 
+
+An `IAsyncEnumerable` is a lazy stream of lazy results. Conceptually, an `IEnumerable` is a **lazy** stream of values. Traditionally these are eager values that compute when the `Current` value is requested. An `ISyncEnumerable` provides a **lazy** stream of **lazy** values. So not only the enumerator is lazy, the values are delivered as lazy values too.
+
+Now, calling these values **lazy** might not be the correct terminology but conceptually it feels like what is happening.
 
 ## Next
 
