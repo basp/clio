@@ -84,11 +84,26 @@ Returning non-zero codes on failure is good, I often use PowerShell to run scrip
 
 Trying to break it I found that I forgot to interpolate the correct Ollama address in the error message. I fixed that.
 
-I added two catch clauses that differentiate on the returned `StatusCode` to determine a failed connection or a `404 Not Found` response. The output will be slightly different based on which `catch` clause is matched. Users will now get a clear error message and hint depending on what went wrong. Hitting either of these clauses will cause `$LASTEXCODE` to be `1`.
+I added two catch clauses that differentiate on the returned `StatusCode` to determine a failed connection or an error response. The output will be slightly different based on which `catch` clause is matched. Users will now get a clear error message and hint depending on what went wrong. Hitting either of these clauses will cause `$LASTEXITCODE` to be `1`.
 
 Without the clauses users would get the raw stack trace. This is still the case for any non `HttpRequestException` that is thrown. This is deliberate, since during development, we **want** to see these stack traces without having to step into the debugger.
 
-I (temporarily) added a `Stopwatch` around the request to measure its duration. When Ollama is not running, it times out in about 4 seconds. Hitting a wrong service at a wrong address errors almost immediately (~100 milliseconds). A normal request takes about 1-2 seconds to complete on my machine.
+I (temporarily) added a `Stopwatch` around the request to measure its duration. ~~When Ollama is not running, it times out in about 4 seconds.~~ Hitting a wrong service at a wrong address errors almost immediately (~100 milliseconds). ~~A normal request takes about 1-2 seconds to complete on my machine.~~ (strikethrough info is outdated, see below).
+
+### Update on timings
+Initially I was using `http://localhost:11432` as the Ollama base address. And though this works, it's far from ideal as I later learned. Since most machines support both IPv4 and IPv6, `localhost` usually maps to two endpoints: `127.0.0.1` (IPv4) and `::1` (IPv6). By default, when Windows gets `localhost`, it will try `::1` (IPv6) first. Ollama only listens on the `127.0.0.1` (IPv4) endpoint.
+
+So what happened was that every request had to wait on the timeout of the IPv6 endpoint, basically adding an extra 2 seconds to the duration of **each** request, successful or not. Failing to connect at all took twice as long as it should have.
+
+Using `http://127.0.0.1:11432` as the Ollama base address ensures that Windows immediately tries the correct IPv4 endpoint instead of waiting on the IPv6 connection timeout first. 
+
+Updated timings:
+* **Normal (`200 OK`) response** - almost instant (usually around 100 milliseconds).
+* **Fail to connect** - around two seconds
+* **Error response** - almost instant (usually around 100 milliseconds).
+
+
+
 
 ## Next
 

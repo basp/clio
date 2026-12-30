@@ -1,10 +1,8 @@
-﻿using System.Diagnostics;
-using Humanizer;
+﻿using Humanizer;
 using OllamaSharp;
 using XenoAtom.Terminal;
 
-const string OllamaBaseUrl = "http://localhost:11434";
-// const string OllamaBaseUrl = "http://www.example.com/";
+const string OllamaBaseUrl = "http://127.0.0.1:11434";
 
 using var ollama = new OllamaApiClient(OllamaBaseUrl);
 
