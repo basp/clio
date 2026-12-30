@@ -6,7 +6,7 @@ using XenoAtom.Terminal;
 
 const int DefaultTimeoutSeconds = 100;
 const string UriString = "http://127.0.0.1:11434";
-const string model = Models.Smoll;
+const string model = Models.Qwen;
 
 using var http = new HttpClient();
 http.BaseAddress = new Uri(UriString);
@@ -21,12 +21,33 @@ var stopwatch = Stopwatch.StartNew();
 
 try
 {
-    const string chatMessage =
-        "Write me a sentence about a duck and a cat becoming best friends.";
-    var response = await chatClient.GetResponseAsync(chatMessage);
-    var totalTokenCount = response.Usage?.TotalTokenCount?.ToString() ?? "unknown";
+    const string chatMessage = "Write me a short sentence about a duck.";
+    
+    var isFirstUpdate = true;
+    var timeToFirstUpdate = "unknown";
+    List<ChatResponseUpdate> updates = [];
+
+    var chunks =
+        chatClient.GetStreamingResponseAsync(chatMessage);
+    
+    await foreach (var update in chunks)
+    {
+        if (isFirstUpdate)
+        {
+            timeToFirstUpdate = stopwatch.Elapsed.Humanize(precision: 2);
+            isFirstUpdate = false;
+        }
+        
+        Terminal.Write(update.Text);
+        updates.Add(update);
+    }
+    
+    var response = updates.ToChatResponse();
+    var totalTokenCount = 
+        response.Usage?.TotalTokenCount?.ToString() ?? "unknown";
     var duration = stopwatch.Elapsed.Humanize(precision: 2);
     Terminal.WriteLine(response.Text);
+    Terminal.WriteMarkupLine($"First update  : [bold]{timeToFirstUpdate}[/]");
     Terminal.WriteMarkupLine($"Finish reason : [bold]{response.FinishReason}[/]");
     Terminal.WriteMarkupLine($"Tokens used   : [bold]{totalTokenCount}[/]");
     Terminal.WriteMarkupLine($"Duration      : [bold]{duration}[/]");
@@ -65,3 +86,21 @@ internal static class Models
     public const string Qwen = "qwen3.5:4b";
 }
 
+internal static class Extensions
+{
+    public static ChatResponse ToChatResponse(this IList<ChatResponseUpdate> updates)
+    {
+        var lastUpdate = updates.Last();
+        var totalTokenCount = updates
+            .SelectMany(x => x.Contents.OfType<UsageContent>())
+            .Sum(x => x.Details.TotalTokenCount);
+        return new ChatResponse()
+        {
+            FinishReason = lastUpdate.FinishReason,
+            Usage = new UsageDetails()
+            {
+                TotalTokenCount = totalTokenCount,
+            },
+        };
+    }
+}

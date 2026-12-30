@@ -54,9 +54,7 @@ You do not have to solve the last two here. Showing the thinking is step 8, and 
 - [ ] The build gives no warnings
 - [ ] The code and this entry are committed
 
-## What happened
 
-*To fill in.*
 
 ## What I learned
 

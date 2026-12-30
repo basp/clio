@@ -87,13 +87,37 @@ If that holds here, 16-bit is twice as fast at reading for about half a GiB more
 3. Quit Ollama, set `OLLAMA_KV_CACHE_TYPE` to `f16`, start Ollama, and repeat step 2 with the same file.
 4. Compare. Also look at the GPU memory in Task Manager.
 
-| | 8-bit | 16-bit |
+### Desktop
+
+Results using `qwen3.5:4b` with a ~15 KB prompt.
+
+| Aspect| 8-bit | 16-bit |
 |---|---|---|
-| Prompt eval rate | | |
-| Eval rate | | |
-| GPU memory in Task Manager | | |
+| Prompt eval rate | 1778 tokens/s | 1633 tokens/s |
+| Eval rate | 72 tokens/s| 72 tokens/s|
+| GPU memory in Task Manager | Claimed on load, stable during run | Claimed on load stable during run |
 
 Source: [measurements](https://github.com/gonicolas12/My_AI/pull/71)
+
+**Tentative conclusion**: The performance impact of changing to `f16` seems to be negligible. The `prompt eval rate` is slightly lower, but the `eval rate` remains the same. The GPU memory usage is also similar in both cases.
+
+### Inflated eval rate
+During testing, I observed something interesting. Running a *cold run* (where Ollama still has to layer the model) yields **inflated** `prompt eval rate` results. This was tested using `OLLAMA_KV_CACHE_TYPE=f16` on a file that is roughly 15 KB. 
+
+Running the following command where `$long` points to a roughly 15 KB file:
+```
+`Get-Content .\long.txt -Raw | ollama run <model> --verbose "Summarise this"`
+```
+On a **cold** run the reported `prompt eval rate` is **1766.96 tokens/s**. On a warm run, where the model is already layered, the `prompt eval rate` plummets to **11.76 tokens/s**. Two orders of a magnitude down. This behavior was observed using `q8_0` and `f16` cache types.
+
+What is happening here? To be honest, I don't really know, but since the delta can consistently be reproduced with a cold start versus a warm start I suspect something is going on in that phase. My hypothesis is that as part of the "booting up a model" process, there is already a bunch of messages going on between Ollama and the LLM. Maybe these are diluting the final usage metrics. Or maybe the model is debating internally? Also, since I'm constructing the `Usage` instance myself, without specifying any duration, I wonder how these rate metrics are even calculated.
+
+> Subsequent tests confirm the inflated `prompt eval rate` results. Cold starts consistently yield about a 100x inflated rate versus warmed up models.
+
+My conclusion? A *warmup request* (i.e. empty chat prompt) is probably a good idea. We want this anyway so that we can distinguish between warmup and thinking phase. I'm still not sure why we get so inflated results, needs more investigation.
+
+### Model persistence
+Ollama keeps models in memory for a set amount of time. This is configurable with `OLLAMA_KEEP_ALIVE `. The default is 5 minutes. I think I should keep this in mind during development and testing because it may affect the results. If I already have a model loaded, loading a different model might spill over. 
 
 ## Worth knowing before starting
 
