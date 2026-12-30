@@ -101,7 +101,7 @@ Source: [measurements](https://github.com/gonicolas12/My_AI/pull/71)
 
 **Tentative conclusion**: The performance impact of changing to `f16` seems to be negligible. The `prompt eval rate` is slightly lower, but the `eval rate` remains the same. The GPU memory usage is also similar in both cases.
 
-### Inflated eval rate
+### Prompt eval rate
 During testing, I observed something interesting. Running a *cold run* (where Ollama still has to layer the model) yields **inflated** `prompt eval rate` results. This was tested using `OLLAMA_KV_CACHE_TYPE=f16` on a file that is roughly 15 KB. 
 
 Running the following command where `$long` points to a roughly 15 KB file:
@@ -115,6 +115,13 @@ What is happening here? To be honest, I don't really know, but since the delta c
 > Subsequent tests confirm the inflated `prompt eval rate` results. Cold starts consistently yield about a 100x inflated rate versus warmed up models.
 
 My conclusion? A *warmup request* (i.e. empty chat prompt) is probably a good idea. We want this anyway so that we can distinguish between warmup and thinking phase. I'm still not sure why we get so inflated results, needs more investigation.
+
+#### Update on eval rate
+It's not the warm versus cold start that causes the discrepancy in eval numbers. It's the fact that Ollama caches a lot of the prompt so the `prompt eval rate` during a warm start is actually deflated (due to the caching). In the `--verbose` output we can actually see this, look at the `prompt eval cached` value and there's a big chance it will be very near to the `prompt eval count` value. All those cached values are **not** counted in the `eval rate` so that is why it is lowering during warm runs.
+
+One way to evaluate this is to use a similarly sized but different file. Even changing the first word is ok. If we use that, the numbers should be more reflective of the actual eval rate. Alternating between two very similar files (one is a slightly altered copy of the other) we can see that results are consistent. 
+
+However, there is still a trap here it seems: Ollama is quite aggressive in its caching behavior. If we simply alternate between `$long` and `$long2`, it turns out that Ollama is quite happily caching the `$long2` prompt **alongside** the `$long` prompt. This is great and Ollama is a doing a great job here but, we need to keep this in mind while evaluating the metrics.
 
 ### Model persistence
 Ollama keeps models in memory for a set amount of time. This is configurable with `OLLAMA_KEEP_ALIVE `. The default is 5 minutes. I think I should keep this in mind during development and testing because it may affect the results. If I already have a model loaded, loading a different model might spill over. 
