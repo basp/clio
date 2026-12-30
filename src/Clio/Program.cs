@@ -38,6 +38,12 @@ try
             isFirstUpdate = false;
         }
         
+        var usage = update.Contents.OfType<UsageContent>().FirstOrDefault();
+        if (usage is not null)
+        {
+            Terminal.WriteLine(usage.ToString());
+        }
+        
         Terminal.Write(update.Text);
         updates.Add(update);
     }

@@ -54,11 +54,8 @@ You do not have to solve the last two here. Showing the thinking is step 8, and 
 - [ ] The build gives no warnings
 - [ ] The code and this entry are committed
 
-
-
 ## What I learned
-
-*To fill in.*
+While the model does seem to get properly layered into dedicated GPU memory, it seems like my computers just can't get the data to the GPU fast enough to *really* give it a good spin. Although `ollama ps` reports 100% GPU most of the time, in task manager, my GPU is barely working. I do see the memory get claimed on a cold start and, it's also properly cleaned when Ollama unloads the model. 
 
 ## Next
 
