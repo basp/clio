@@ -72,6 +72,8 @@ All three are listed as supporting tools, but smollm2 is small and has only an 8
 
 Testing on two model families shows whether a problem is in our code or in one model.
 
+On the desktop, qwen3.5:4b runs at about 90 tokens per second. gemma4:e4b runs there partly on the processor, so it is slower. If that gets in the way, use gemma4:e2b-it-qat on the desktop and keep e4b for the laptop.
+
 **Reconsider when:** tool use at step 13 shows that one of them is clearly better.
 
 ## 7. Respect the Modelfile
@@ -90,7 +92,7 @@ So the harness sends a context size or system prompt only when you set one yours
 
 *2026-12-29, proposed*
 
-On this laptop, reading a long prompt is slow. In [measurements on the same processor and GPU](https://github.com/gonicolas12/My_AI/pull/71), a prompt of 12,100 tokens was read at 332 tokens per second with a 16-bit context, and 150 with the 8-bit context used here now. That is roughly 35 or 80 seconds before the first word appears. See the experiment in the step 0 journal entry.
+On the laptop, reading a long prompt is slow. In [measurements on the same processor and GPU](https://github.com/gonicolas12/My_AI/pull/71), a prompt of 12,100 tokens was read at 332 tokens per second with a 16-bit context, and 150 with an 8-bit context. That is roughly 35 or 80 seconds before the first word appears. See the experiment in the step 0 journal entry. The desktop should be faster, but has not been measured yet.
 
 Ollama can skip the part of a prompt it has already read, but only while the beginning stays the same. So:
 

@@ -76,7 +76,7 @@ I have seen this happen before, especially with super tiny models such as `smoll
 ### Thinking models
 These models are an order of magnitude (and then some) larger than the tiny 135 million parameter `smollm2`. Which means that requests will inherently take longer just for the layering process.
 
-The thinking itself also causes the model to debate with itself which takes time and tokens. As a consequence, requests using such a model take **significantly** longer and (at least when comparing `qwen3.5:4b` to `smollm2:135m`) use up at around 10x more tokens on average.
+The thinking itself also causes the model to debate with itself which takes time and tokens. As a consequence, requests using such a model take **significantly** longer and (at least when comparing `qwen3.5:4b` to `smollm2:135m`) use around 10x more tokens on average.
 
 Using `qwen3.5:4b`, with the same prompt as before, a cold request takes around 16 seconds. When Ollama is warmed up, the same request takes about 10 seconds.  A typical request will require (on average) around 900 tokens.
 
@@ -103,7 +103,7 @@ If we want to change to a different provider in the future, only the `using ICha
 Usage info is available via the `Usage` property on the `ChatResponse` instance. The property is nullable, so we probably should not assume it will always be populated. However, if it is populated, it contains all kinds of useful information that will help us (and other users) understand how the model is performing. It will also allow us to spice up the UI (by presenting this info in a nicely styled fashion).
 
 ### Differences between models
-Comparing `smollm2:135m` and `qwen3.5:4b` is not a fair comparison. These models have vastly different capabilities. However, it does provide a good instinct on how different and differently sized models perform, both in the quality of their responses and in the time it takes to generate them. In this case, the most important lesson for me was that it is very much worth to properly evaluate a model and make sure you pick the right model for the right job. 
+Comparing `smollm2:135m` and `qwen3.5:4b` is not a fair comparison. These models have vastly different capabilities. However, it does provide a good instinct on how different and differently sized models perform, both in the quality of their responses and in the time it takes to generate them. In this case, the most important lesson for me was that it is well worth properly evaluating a model and making sure you pick the right model for the right job. 
 
 I think quality versus speed is probably the most important consideration here (as it usually is). However, the number of tokens used is probably also important if you are paying for the tokens (i.e. using a commercial host).
 

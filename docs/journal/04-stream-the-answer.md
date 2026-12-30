@@ -1,0 +1,58 @@
+# Step 4: Stream the answer
+
+## Goal
+
+The answer appears on the screen while the model is writing it, instead of all at once at the end.
+
+## The new idea: a sequence that takes time
+
+`GetResponseAsync` returned a `Task`: one result, later. `GetStreamingResponseAsync` returns an `IAsyncEnumerable`: many results, each arriving when it is ready. `await foreach` handles them one by one, and waits in between without blocking.
+
+Each result is a `ChatResponseUpdate`, a small piece of the answer. That changes three things:
+
+- **There is no complete answer until the end.** The token counts and the finish reason arrive in the last pieces. To get the same `ChatResponse` as in step 3, keep all the updates in a list and combine them with `ToChatResponse()`.
+- **It can fail halfway.** In step 3 you got an answer or an error. Now you can get half an answer and then an error.
+- **The timeout means something else.** With streaming, the `HttpClient` timeout only covers the wait until the answer starts. After that it no longer applies, so a long answer is not cut off. An endless one is not cut off either.
+
+## To do
+
+1. Replace `GetResponseAsync` with `GetStreamingResponseAsync` and `await foreach`.
+2. Print the text of each update as it arrives. Use plain text, and no line break after each piece.
+3. Measure two times: until the first text appears, and until the end.
+4. Keep the updates, combine them at the end, and print the same information as in step 3.
+5. Update the status in the README.
+
+## Questions to answer while building
+
+- Why is printing each piece as markup even riskier than printing a whole answer as markup?
+- Which of the two times matters most to someone looking at the screen?
+
+## Try to break it
+
+- Set the timeout to 2 seconds again and ask for a long answer. What is different from step 3?
+- Quit Ollama in the middle of an answer. Which exception do you get, and do we catch it? How does the screen look?
+- Ask a thinking model. Something is arriving, but do you see anything? Look at what the updates contain.
+- Ask the smallest model often enough, and it may start repeating itself again. What stops it now?
+
+You do not have to solve the last two here. Showing the thinking is step 8, and stopping an answer is step 6.
+
+## Done when
+
+- [ ] Words appear as they are generated
+- [ ] Both times, the token count and the finish reason are shown
+- [ ] Losing the connection halfway gives a clear message
+- [ ] You can explain the difference between `Task` and `IAsyncEnumerable`
+- [ ] The build gives no warnings
+- [ ] The code and this entry are committed
+
+## What happened
+
+*To fill in.*
+
+## What I learned
+
+*To fill in.*
+
+## Next
+
+Step 5: a conversation, where the model remembers what was said before.

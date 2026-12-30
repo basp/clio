@@ -14,20 +14,27 @@ Know that the tools work before writing any code. Done when the .NET SDK runs an
 | OllamaSharp | 5.5.7 | Brings in Microsoft.Extensions.AI 11.1.0 or later |
 | Microsoft.Extensions.AI | 11.1.0 | Supports .NET 11 |
 
-## This machine
+## The machines
+
+Clio is developed on the desktop. The laptop was described first, so older notes may assume it.
+
+| Item | Desktop | Laptop |
+|---|---|---|
+| Processor | Intel Core i5-9600K | Intel Core Ultra 7 255H |
+| Memory | 16 GB | 32 GB DDR5 |
+| GPU | NVIDIA GeForce RTX 2060 with 6 GB of its own. It can borrow 8 GB of normal memory, but that is much slower | Intel Arc 140T, built into the processor. It has no memory of its own and shares the 32 GB |
+| Strength | Speed | Room for larger models and contexts |
 
 | Item | Value |
 |---|---|
 | .NET SDK | 11.0.101 |
 | Ollama version | 0.40.26 |
-| Processor | Intel Core Ultra 7 255H |
-| Memory | 32 GB DDR5 |
-| GPU | Intel Arc 140T, built into the processor. It has no memory of its own and shares the 32 GB |
-| Does Ollama use the GPU? | Yes, `ollama ps` shows 100% GPU for the models in use |
 | Terminal | *To fill in* |
 | Models | Many custom Modelfiles, mostly based on gemma4:e4b and qwen3.5:4b, plus a smollm2 variant for quick tests |
 
 ## Ollama settings
+
+*To confirm: which of the two machines these belong to. `OLLAMA_IGPU_ENABLE` only matters on the laptop.*
 
 | Variable | Value | What it does |
 |---|---|---|
@@ -37,13 +44,19 @@ Know that the tools work before writing any code. Done when the .NET SDK runs an
 | `OLLAMA_FLASH_ATTENTION` | `1` | Saves memory. Needed for the next setting |
 | `OLLAMA_KV_CACHE_TYPE` | `q8_0` | Stores the context in 8 bits instead of 16, which saves memory. See the experiment below |
 
-**Keep checking:** run `ollama ps` after changing the model or the context size. A larger context takes more memory, and what does not fit moves to the processor.
+**Keep checking** after changing the model or the context size. A larger context takes more memory, and what does not fit moves to the processor, which is much slower.
+
+**Do not rely on `ollama ps` alone.** In version 0.40.26 it can report far too little memory, and "100% GPU" when that is not true. On the desktop it showed 447 MB and 100% GPU for gemma4:e4b, while Task Manager showed that the processor was doing part of the work. A [fix](https://github.com/ollama/ollama/pull/20886) was merged on 26 December 2026, after 0.40.26 came out. Until then, also check:
+
+- the processor and GPU load in Task Manager during an answer
+- the memory in use with `nvidia-smi` (desktop)
+- the **eval rate** from `ollama run <model> --verbose`
 
 ## Experiment: is the 8-bit context worth it?
 
-*Not done yet. Do it before step 7.*
+*Not done yet. Do it before step 7, on each machine.*
 
-Someone measured both settings on the same processor and GPU, with a model based on qwen3.5:4b, a 32k context and a prompt of 12,100 tokens (Ollama 0.40.19, one request at a time):
+Someone measured both settings on the same processor and GPU as the laptop, with a model based on qwen3.5:4b, a 32k context and a prompt of 12,100 tokens (Ollama 0.40.19, one request at a time):
 
 | | 8-bit (`q8_0`) | 16-bit (`f16`, the default) |
 |---|---|---|
@@ -56,19 +69,19 @@ If that holds here, 16-bit is twice as fast at reading for about half a GiB more
 1. Take a text file of about 15 KB. That is long enough to measure and still fits in 8k.
 2. Run `Get-Content .\long.txt -Raw | ollama run <model> --verbose "Summarise this"` and write down **prompt eval rate** and **eval rate**.
 3. Quit Ollama, set `OLLAMA_KV_CACHE_TYPE` to `f16`, start Ollama, and repeat step 2 with the same file.
-4. Compare. Also look at the memory in `ollama ps`.
+4. Compare. Also look at the GPU memory in Task Manager.
 
 | | 8-bit | 16-bit |
 |---|---|---|
 | Prompt eval rate | | |
 | Eval rate | | |
-| Size in `ollama ps` | | |
+| GPU memory in Task Manager | | |
 
 Source: [measurements](https://github.com/gonicolas12/My_AI/pull/71)
 
 ## Worth knowing before starting
 
-**The context is 8k by default.** This comes from `OLLAMA_CONTEXT_LENGTH`. A Modelfile that sets `num_ctx` overrides it, and so does a request that sets a size. 8k is fine for steps 1 to 12. Tools need more, because every file the model reads takes up room. Ollama's documentation advises at least 64,000 tokens for agents, but 32k is a more realistic start on this laptop. This is why step 7 sets the size and step 8 shows how full it is.
+**The context is 8k by default.** This comes from `OLLAMA_CONTEXT_LENGTH`. A Modelfile that sets `num_ctx` overrides it, and so does a request that sets a size. 8k is fine for steps 1 to 12. Tools need more, because every file the model reads takes up room. Ollama's documentation advises at least 64,000 tokens for agents, but 32k is a more realistic start on the laptop. On the desktop even that may not fit, so measure it first. This is why step 7 sets the size and step 8 shows how full it is.
 
 **The models support tools.** The Ollama library lists tool support for gemma4, qwen3.5 and smollm2.
 
@@ -92,7 +105,7 @@ The SDK and Ollama are installed, and the models are already in regular use. .NE
 
 ## What I learned
 
-*To fill in.*
+Not to rely on `ollama ps` alone. It is worth checking an important number in a second way.
 
 ## Next
 
