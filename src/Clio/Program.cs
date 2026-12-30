@@ -2,7 +2,7 @@
 using OllamaSharp;
 using XenoAtom.Terminal;
 
-const string OllamaBaseUrl = "https://example.com";
+const string OllamaBaseUrl = "http://localhost:11434";
 using var ollama = new OllamaApiClient(OllamaBaseUrl);
 
 try
@@ -17,12 +17,17 @@ try
 
     return 0;
 }
-catch (HttpRequestException ex)
+catch (HttpRequestException ex) when (ex.StatusCode is null)
 {
-    Terminal.WriteLine($"Error connecting to Ollama API: {ex.Message}");
+    Terminal.WriteLine($"Error connecting to Ollama: {ex.Message}");
     Terminal.WriteMarkupLine(
-        $"""
-        [cyan][HINT][/]: Make sure the Ollama API is running and accessible at [bold]{OllamaBaseUrl}[/].
-        """);
+        $"[cyan][HINT][/]: Make sure Ollama is running and accessible at [bold]{OllamaBaseUrl}[/].");
+    return 1;
+}
+catch (HttpRequestException ex) when (ex.StatusCode == System.Net.HttpStatusCode.NotFound)
+{
+    Terminal.WriteLine($"Could not find Ollama: {ex.Message}");
+    Terminal.WriteMarkupLine(
+        $"[cyan][HINT][/]: Make sure Ollama is running and accessible at [bold]{OllamaBaseUrl}[/].");
     return 1;
 }

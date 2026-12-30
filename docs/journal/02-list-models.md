@@ -58,15 +58,18 @@ Keep it in `Program.cs`. There is no need for classes or settings yet (decision 
 ## What happened
 
 We added an invocation using the bare `OllamaApiClient` to request the current local models.
-We explicitly didn't ask for running models because we want to know if **Ollama is runnnig**, not if any
+We explicitly didn't ask for running models because we want to know if **Ollama is running**, not if any
 particular model is warmed up. We added an explicit `try-catch` to catch only `HttpRequestException` so that
 we don't confuse Ollama connection exceptions with any other exception that might occur on our side.
 
-I explicitly choose to use `Humanizer` to deal with value representation in the user interface. Primarely because
-it's pretty good and secondary because it's just very good. It looks like it treats 1KB as 1024 bytes which is 
-not inline with the `ollama list` command which seems to treat 1KB as 1000 bytes. 
+I explicitly choose to use `Humanizer` to deal with value representation in the user interface. Primarily because
+it's pretty good and secondary because it's just very good. It looks like it treats 1KB as a kibibyte (i.e. 1024 bytes) which is 
+not inline with the `ollama list` command which ~~seems to treat~~ treats 1KB as 1000 bytes. 
 
-> I'm oldschool and refuse stuff like kibibit nomenclature, so I will die on this hill if necessary.
+Unfortunately, Humanizer doesn't support *true* kilobytes out of the box, so I made deliberate decision to accept this discrepancy for a few main reasons:
+1. I don't want to clutter up the code with display helpers at this point. This was the main reason for using Humanizer in the first place.
+2. Adoption of the standards around byte sizes happened relatively recently and even Windows still presents byte sizes as powers of 1024 while labeling them as `KB`, `MB`, etc.
+3. Since I am on Windows this fits my worldview. 
 
 ## What I learned
 
@@ -94,7 +97,9 @@ Unhandled exception. System.Net.Http.HttpRequestException: Response status code 
    at Program.<Main>(String[] args)
 ```
 
-Which is not great, but it's also not the end of the world. The new response is much better though.
+~~Which is not great, but it's also not the end of the world. The new response is much better though.~~
+
+Which is not great. I added two catch clauses that differentiate on the returned `StatusCode` to determine a failed connection or a `404 Not Found` response. The output will be slightly different based on which `catch` clause is matched. 
 
 ## Next
 
