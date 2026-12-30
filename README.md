@@ -2,7 +2,10 @@
 
 Clio is a small terminal application for working with language models that run locally in Ollama. It is built in very small steps, and each step is written down.
 
-**Status:** step 1, the first program.
+#### Status 
+* ~~Step 1 - the first program~~ (done)
+* ~~Step 2 - list models~~ (done)
+* Step 3 - one question (in progress)
 
 ## What it should do
 
