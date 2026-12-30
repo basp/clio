@@ -21,12 +21,8 @@ var stopwatch = Stopwatch.StartNew();
 
 try
 {
-
-    // const string chatMessage = "Write a sentence about a duck.";
     const string chatMessage =
-        """
-        Write me a sentence about a duck and a cat becoming best friends.
-        """;
+        "Write me a sentence about a duck and a cat becoming best friends.";
     var response = await chatClient.GetResponseAsync(chatMessage);
     var totalTokenCount = response.Usage?.TotalTokenCount?.ToString() ?? "unknown";
     var duration = stopwatch.Elapsed.Humanize(precision: 2);

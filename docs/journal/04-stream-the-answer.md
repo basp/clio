@@ -4,6 +4,15 @@
 
 The answer appears on the screen while the model is writing it, instead of all at once at the end.
 
+### Instinct on streaming with thinking models
+> Note: written before doing any step 4 work.
+
+My guess is that the first words won't appear much sooner than in step 3 where we didn't use streaming. My reasoning is, for a thinking model, a large chunk of the time is spent in the thinking phase where the model is deliberating with itself. Actually outputting the final response is a relatively small part of the task.
+
+However, the thinking messages will probably arrive earlier on the response stream. But I don't consider these part of the actual response, to me, they are more like metadata. However, I concede there is a counterargument to be made there.
+
+To me, it seems like the main benefit of streaming (using `IAsyncEnumerable<ChatResponseUpdate>`) is that it allows the user to see the answer as it is being generated, rather than waiting for the entire response to be generated before seeing anything. This can be useful for providing feedback to the user and for allowing them to cancel the request if it takes too long.
+
 ## The new idea: a sequence that takes time
 
 `GetResponseAsync` returned a `Task`: one result, later. `GetStreamingResponseAsync` returns an `IAsyncEnumerable`: many results, each arriving when it is ready. `await foreach` handles them one by one, and waits in between without blocking.
