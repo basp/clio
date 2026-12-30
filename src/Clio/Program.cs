@@ -3,6 +3,7 @@ using Humanizer;
 using Microsoft.Extensions.AI;
 using OllamaSharp;
 using XenoAtom.Terminal;
+using XenoAtom.Terminal.UI;
 
 const int DefaultTimeoutSeconds = 100;
 const string UriString = "http://127.0.0.1:11434";
@@ -45,18 +46,23 @@ try
         
         if (!string.IsNullOrWhiteSpace(textContent?.Text))
         {
-            Terminal.WriteLine(textContent.Text);
+            Terminal.WriteLine($"<{textContent.Text.Trim()}>");
         }
         
         updates.Add(update);
-        Terminal.Write(update.Text);
+        
+        if (!string.IsNullOrWhiteSpace(update.Text))
+        {
+            Terminal.Write($"({update.Text.Trim()})");
+        }
     }
 
     var response = updates.ToChatResponse();
     var totalTokenCount = 
         response.Usage?.TotalTokenCount?.ToString() ?? "unknown";
     var duration = stopwatch.Elapsed.Humanize(precision: 2);
-    
+
+    Terminal.WriteLine();
     Terminal.WriteLine(response.Text);
     Terminal.WriteLine();
     Terminal.WriteMarkupLine($"First update  : [bold]{timeToFirstUpdate}[/]");
@@ -110,24 +116,4 @@ internal static class Models
 {
     public const string Smoll = "smollm2:135m";
     public const string Qwen = "qwen3.5:4b";
-}
-
-internal static class Extensions
-{
-    public static ChatResponse ToChatResponse(this IList<ChatResponseUpdate> updates)
-    {
-        var lastUpdate = updates.Last();
-        var totalTokenCount = updates
-            .SelectMany(x => x.Contents.OfType<UsageContent>())
-            .Sum(x => x.Details.TotalTokenCount);
-        
-        return new ChatResponse()
-        {
-            FinishReason = lastUpdate.FinishReason,
-            Usage = new UsageDetails()
-            {
-                TotalTokenCount = totalTokenCount,
-            },
-        };
-    }
 }
