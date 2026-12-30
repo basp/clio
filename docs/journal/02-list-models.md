@@ -62,11 +62,10 @@ We explicitly didn't ask for running models because we want to know if **Ollama 
 particular model is warmed up. We added an explicit `try-catch` to catch only `HttpRequestException` so that
 we don't confuse Ollama connection exceptions with any other exception that might occur on our side.
 
-I explicitly choose to use `Humanizer` to deal with value representation in the user interface. Primarily because
-it's pretty good and secondary because it's just very good. It looks like it treats 1KB as a kibibyte (i.e. 1024 bytes) which is 
-not inline with the `ollama list` command which ~~seems to treat~~ treats 1KB as 1000 bytes. 
+I explicitly chose to use `Humanizer` to deal with value representation in the user interface. Primarily because
+it's pretty good and secondarily because it's just very good. It looks like it treats 1KB as a kibibyte (i.e. 1024 bytes) which is not in line with the `ollama list` command which ~~seems to treat~~ treats 1KB as 1000 bytes. 
 
-Unfortunately, Humanizer doesn't support *true* kilobytes out of the box, so I made deliberate decision to accept this discrepancy for a few main reasons:
+Unfortunately, Humanizer doesn't support *true* kilobytes out of the box, so I made a deliberate decision to accept this discrepancy for a few main reasons:
 1. I don't want to clutter up the code with display helpers at this point. This was the main reason for using Humanizer in the first place.
 2. Adoption of the standards around byte sizes happened relatively recently and even Windows still presents byte sizes as powers of 1024 while labeling them as `KB`, `MB`, etc.
 3. Since I am on Windows this fits my worldview. 
@@ -84,22 +83,12 @@ a friendly package. And it relieves us from some work that we really don't want 
 Returning non-zero codes on failure is good, I often use PowerShell to run scripts and this might help.
 
 Trying to break it I found that I forgot to interpolate the correct Ollama address in the error message. I fixed that.
-Using a wrong port or website seems to yield the same error message, it tells the user that Ollama cannot be reached at the given uri.
-Without the `try-catch` users would see the raw exception:
-```
-Unhandled exception. System.Net.Http.HttpRequestException: Response status code does not indicate success: 404 (Not Found).
-   at System.Net.Http.HttpResponseMessage.EnsureSuccessStatusCode()
-   at OllamaSharp.OllamaApiClient.EnsureSuccessStatusCodeAsync(HttpResponseMessage response)
-   at OllamaSharp.OllamaApiClient.SendToOllamaAsync(HttpRequestMessage requestMessage, OllamaRequest ollamaRequest, HttpCompletionOption completionOption, CancellationToken cancellationToken)
-   at OllamaSharp.OllamaApiClient.GetAsync[TResponse](String endpoint, CancellationToken cancellationToken)
-   at OllamaSharp.OllamaApiClient.ListLocalModelsAsync(CancellationToken cancellationToken)
-   at Program.<Main>$(String[] args) in D:\dev\clio\src\Clio\Program.cs:line 10
-   at Program.<Main>(String[] args)
-```
 
-~~Which is not great, but it's also not the end of the world. The new response is much better though.~~
+I added two catch clauses that differentiate on the returned `StatusCode` to determine a failed connection or a `404 Not Found` response. The output will be slightly different based on which `catch` clause is matched. Users will now get a clear error message and hint depending on what went wrong. Hitting either of these clauses will cause `$LASTEXCODE` to be `1`.
 
-Which is not great. I added two catch clauses that differentiate on the returned `StatusCode` to determine a failed connection or a `404 Not Found` response. The output will be slightly different based on which `catch` clause is matched. 
+Without the clauses users would get the raw stack trace. This is still the case for any non `HttpRequestException` that is thrown. This is deliberate, since during development, we **want** to see these stack traces without having to step into the debugger.
+
+I (temporarily) added a `Stopwatch` around the request to measure its duration. When Ollama is not running, it times out in about 4 seconds. Hitting a wrong service at a wrong address errors almost immediately (~100 milliseconds). A normal request takes about 1-2 seconds to complete on my machine.
 
 ## Next
 
