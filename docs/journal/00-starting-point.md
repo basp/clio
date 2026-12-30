@@ -29,12 +29,15 @@ Clio is developed on the desktop. The laptop was described first, so older notes
 |---|---|
 | .NET SDK | 11.0.101 |
 | Ollama version | 0.40.26 |
-| Terminal | *To fill in* |
+| Terminal | Windows Terminal 1.25.3551.0|
 | Models | Many custom Modelfiles, mostly based on gemma4:e4b and qwen3.5:4b, plus a smollm2 variant for quick tests |
 
 ## Ollama settings
+### Laptop
 
-*To confirm: which of the two machines these belong to. `OLLAMA_IGPU_ENABLE` only matters on the laptop.*
+* Intel Core Ultra 7 255H
+* 32 GB DDR5
+* Arc 140T GPU
 
 | Variable | Value | What it does |
 |---|---|---|
@@ -43,6 +46,19 @@ Clio is developed on the desktop. The laptop was described first, so older notes
 | `OLLAMA_CONTEXT_LENGTH` | `8192` | Default context size when neither the Modelfile nor the request sets one |
 | `OLLAMA_FLASH_ATTENTION` | `1` | Saves memory. Needed for the next setting |
 | `OLLAMA_KV_CACHE_TYPE` | `q8_0` | Stores the context in 8 bits instead of 16, which saves memory. See the experiment below |
+
+### Desktop
+
+* Intel Core i5-9600K CPU @ 3.70GHz
+* 16 GB RAM
+* NVIDIA GeForce RTX 2060 6GB
+
+| Variable | Value | What it does |
+|---|---|---|
+| `OLLAMA_CONTEXT_LENGTH` | `8192` | Default context size when neither the Modelfile nor the request sets one |
+| `OLLAMA_FLASH_ATTENTION` | `1` | Saves memory. Needed for the next setting |
+| `OLLAMA_KV_CACHE_TYPE` | `q8_0` | Stores the context in 8 bits instead of 16, which saves memory. See the experiment below |
+
 
 **Keep checking** after changing the model or the context size. A larger context takes more memory, and what does not fit moves to the processor, which is much slower.
 
