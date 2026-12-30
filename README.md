@@ -5,7 +5,8 @@ Clio is a small terminal application for working with language models that run l
 #### Status 
 * ~~Step 1 - the first program~~ (done)
 * ~~Step 2 - list models~~ (done)
-* Step 3 - one question (in progress)
+* ~~Step 3 - one question~~ (done)
+* Step 4 - stream the answer (next)
 
 ## What it should do
 

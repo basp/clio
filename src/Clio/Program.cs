@@ -28,8 +28,8 @@ try
         Write me a sentence about a duck and a cat becoming best friends.
         """;
     var response = await chatClient.GetResponseAsync(chatMessage);
-    var totalTokenCount = response.Usage?.TotalTokenCount.ToString() ?? "unknown";
-    var duration = stopwatch.Elapsed.Humanize();
+    var totalTokenCount = response.Usage?.TotalTokenCount?.ToString() ?? "unknown";
+    var duration = stopwatch.Elapsed.Humanize(precision: 2);
     Terminal.WriteLine(response.Text);
     Terminal.WriteMarkupLine($"Finish reason : [bold]{response.FinishReason}[/]");
     Terminal.WriteMarkupLine($"Tokens used   : [bold]{totalTokenCount}[/]");
@@ -53,7 +53,7 @@ catch (HttpRequestException ex)
          """);
     return 1;
 }
-catch (TaskCanceledException)
+catch (TaskCanceledException ex) when (ex.InnerException is TimeoutException)
 {
     Terminal.WriteLine(
         "The Ollama client timed out before the model could respond.");

@@ -21,6 +21,9 @@ From step 12, model answers are shown with the `MarkdownControl` from XenoAtom.T
 
 What stays useful is a habit for our own labels that contain outside text, such as a file name or an error message. Put the value straight into the markup call, as in `WriteMarkup($"[red]{message}[/]")`, and the library escapes it. Build the string in a variable first, and it does not.
 
+### Note on constants
+Note that a similar limitation occurs when using `const` values. These are build at compile time so the `WriteMarkup` and `WriteMarkupLine` methods won't see the interpolation chunks.
+
 ## To do
 
 1. Create a Git repository in this folder, with a `.gitignore` for .NET.
@@ -79,17 +82,9 @@ and having spurious square brackets in your output can definitely trip it up.
 Use `WriteLine` instead or a proper formatter tool that deals gracefully with
 unexpected square-bracketed output.
 
-Be wary of building up dynamic styles because they might **not** behave like you
-**expect them to behave**. In other words, if you use markup, make sure the tags
-are processed where you expected them to be processed. If you dynamically build up 
-a string first, the markup processor might not recognize it as a variable 
-anymore and thus treat it as a markup tag instead of an interpolated value.
+Be wary of building up dynamic styles because they might **not** behave like you **expect them to behave**. In other words, if you use markup make sure the tags are processed where you expected them to be processed. If you dynamically build up a string first, the markup processor might not recognize it as a variable anymore and thus treat it as a markup tag instead of an interpolated value.
 
-If you pipe the output to a file, the library leaves out the colours and keeps only
-the text. That makes missing text easy to spot: `items[0].Name` became `items.Name`,
-and the `[red][bold][/]` example became an empty line. So `.Name` was never lost, only
-printed in black. The absence of ANSI codes says nothing about whether the markup is
-correct, because they are left out either way.
+If you pipe the output to a file, the library leaves out the colours and keeps only the text. That makes missing text easy to spot: `items[0].Name` became `items.Name`, and the `[red][bold][/]` example became an empty line. So `.Name` was never lost, only printed in black. The absence of ANSI codes says nothing about whether the markup is correct, because they are left out either way.
 
 ## Follow-up: why the example prints an empty line
 
