@@ -22,7 +22,7 @@ From step 12, model answers are shown with the `MarkdownControl` from XenoAtom.T
 What stays useful is a habit for our own labels that contain outside text, such as a file name or an error message. Put the value straight into the markup call, as in `WriteMarkup($"[red]{message}[/]")`, and the library escapes it. Build the string in a variable first, and it does not.
 
 ### Note on constants
-Note that a similar limitation occurs when using `const` values. These are build at compile time so the `WriteMarkup` and `WriteMarkupLine` methods won't see the interpolation chunks.
+Note that a similar limitation occurs when using `const` values. When every inserted value is a constant, the string is built at compile time so the `WriteMarkup` and `WriteMarkupLine` methods won't see the interpolation chunks.
 
 ## To do
 

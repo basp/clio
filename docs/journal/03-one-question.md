@@ -21,7 +21,7 @@ The benefit comes at step 9, when a fake model takes Ollama's place in the tests
 
 ## To do
 
-1. Choose a small model for this step, such as the `smoll2m` variant (decision 6).
+1. Choose a small model for this step, such as the `smollm2` variant (decision 6).
 2. Replace the model list in `Program.cs`. It stays in Git, and returns in step 7.
 3. Create the client with the address and the model name, in a variable of type `IChatClient`.
 4. Ask a fixed question with `GetResponseAsync`, and wait for the whole answer.
@@ -57,26 +57,26 @@ You do not have to solve the last two here. Step 4 improves both. Write down wha
 Misspelling the model name used to give a misleading error message. Now it asks the user to review both the address and the model name.
 
 ### Same question twice
-I'm certainly no LLM expert but as far as I know they use a seed value to somewhat randomize their answers. This means that asking the same question twice can lead to (sometimes - in the case of `smoll2m:135m` at least) wildly different responses. Generally, with more capable models, you're likely to get similar answers. How similar they are depends mostly on other parameters such as `temperature`, `top-p` and `top-k`.
+I'm certainly no LLM expert but as far as I know they use a seed value to somewhat randomize their answers. This means that asking the same question twice can lead to (sometimes - in the case of `smollm2:135m` at least) wildly different responses. Generally, with more capable models, you're likely to get similar answers. How similar they are depends mostly on other parameters such as `temperature`, `top-p` and `top-k`.
 
 In theory, supplying the same question over and over with the exact same seed value and parameters should yield the same response every time. However, by default, when Ollama sees an "uninitialized" seed value it will generate a random seed and pass this along to the model.
  
 #### Some anecdotal results
-During testing, I used `smoll2m:135m` and `qwen3.5:4b` to compare their responses to the same prompt: 
+During testing, I used `smollm2:135m` and `qwen3.5:4b` to compare their responses to the same prompt: 
 ```
 Write a sentence about a duck.
 ``` 
-Using `smoll2m:135m`, a request usually takes around 2 seconds on a cold start, and in the range of 500 milliseconds when Ollama has already warmed up the model. A request usually is in the range of 65 tokens on average. However, there was at least one weird result where the request took **13 seconds** and ended up using **3194** tokens. In this case, `smoll2m:135m` started its response promisingly but then ended up spewing a few thousands worth of tokens as `joyful` responses:
+Using `smollm2:135m`, a request usually takes around 2 seconds on a cold start, and in the range of 500 milliseconds when Ollama has already warmed up the model. A request usually is in the range of 65 tokens on average. However, there was at least one weird result where the request took **13 seconds** and ended up using **3194** tokens. In this case, `smollm2:135m` started its response promisingly but then ended up spewing a few thousands worth of tokens as `joyful` responses:
 ```
 A young duck, its plumage a vibrant turquoise, basking on a sunny day, as it chirped contentedly, its beak quivering with pleasure as it flapped its wings, a gentle breeze rustling through its feathers, leaving behind a symphony of sounds, a melody of life, a symphony of life, a beautiful, joyful, and serene melody of life, a joyful, joyous, joyous, joyful, joyful, ... (repeat a few hundred more times)
 ```
 
-I have seen this happen before, especially with super tiny models such as `smoll2m:135m`, so I suspect this is just a quirk of the model and not something to immediately worry about. I can't remember seeing this behavior with models like `qwen3.5:4b` and `gemma4:e4b`.
+I have seen this happen before, especially with super tiny models such as `smollm2:135m`, so I suspect this is just a quirk of the model and not something to immediately worry about. I can't remember seeing this behavior with models like `qwen3.5:4b` and `gemma4:e4b`.
 
 ### Thinking models
-These models are an order of magnitude (and then some) larger than the tiny 135 million parameter `smoll2m`. Which means that requests will inherently take longer just for the layering process.
+These models are an order of magnitude (and then some) larger than the tiny 135 million parameter `smollm2`. Which means that requests will inherently take longer just for the layering process.
 
-The thinking itself also causes the model to debate with itself which takes time and tokens. As a consequence, requests using such a model take **significantly** longer and (at least when comparing `qwen3.5:4b` to `smoll2m:135m`) use up at around 10x more tokens on average.
+The thinking itself also causes the model to debate with itself which takes time and tokens. As a consequence, requests using such a model take **significantly** longer and (at least when comparing `qwen3.5:4b` to `smollm2:135m`) use up at around 10x more tokens on average.
 
 Using `qwen3.5:4b`, with the same prompt as before, a cold request takes around 16 seconds. When Ollama is warmed up, the same request takes about 10 seconds.  A typical request will require (on average) around 900 tokens.
 
@@ -103,7 +103,7 @@ If we want to change to a different provider in the future, only the `using ICha
 Usage info is available via the `Usage` property on the `ChatResponse` instance. The property is nullable, so we probably should not assume it will always be populated. However, if it is populated, it contains all kinds of useful information that will help us (and other users) understand how the model is performing. It will also allow us to spice up the UI (by presenting this info in a nicely styled fashion).
 
 ### Differences between models
-Comparing `smoll2m:135m` and `qwen3.5:4b` is not a fair comparison. These models have vastly different capabilities. However, it does provide a good instinct on how different and differently sized models perform, both in the quality of their responses and in the time it takes to generate them. In this case, the most important lesson for me was that it is very much worth to properly evaluate a model and make sure you pick the right model for the right job. 
+Comparing `smollm2:135m` and `qwen3.5:4b` is not a fair comparison. These models have vastly different capabilities. However, it does provide a good instinct on how different and differently sized models perform, both in the quality of their responses and in the time it takes to generate them. In this case, the most important lesson for me was that it is very much worth to properly evaluate a model and make sure you pick the right model for the right job. 
 
 I think quality versus speed is probably the most important consideration here (as it usually is). However, the number of tokens used is probably also important if you are paying for the tokens (i.e. using a commercial host).
 

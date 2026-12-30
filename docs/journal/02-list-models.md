@@ -92,7 +92,6 @@ I (temporarily) added a `Stopwatch` around the request to measure its duration. 
 
 ### Update on timings
 Initially I was using `http://localhost:11434` as the Ollama base address. And though this works, it's far from ideal as I later learned. Since most machines support both IPv4 and IPv6, `localhost` usually maps to two endpoints: `127.0.0.1` (IPv4) and `::1` (IPv6). By default, when Windows gets `localhost`, it will try `::1` (IPv6) first. Ollama only listens on the `127.0.0.1` (IPv4) endpoint.
-Initially I was using `http://localhost:11434` as the Ollama base address. And though this works, it's far from ideal as I later learned. Since most machines support both IPv4 and IPv6, `localhost` usually maps to two endpoints: `127.0.0.1` (IPv4) and `::1` (IPv6). By default, when Windows gets `localhost`, it will try `::1` (IPv6) first. Ollama only listens on the `127.0.0.1` (IPv4) endpoint.
 
 So what happened was that every request had to wait on the timeout of the IPv6 endpoint, basically adding an extra 2 seconds to the duration of **each** request, successful or not. Failing to connect at all took twice as long as it should have.
 
