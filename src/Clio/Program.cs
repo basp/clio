@@ -21,7 +21,7 @@ var stopwatch = Stopwatch.StartNew();
 
 try
 {
-    const string chatMessage = "Write a sentence about a duck.";
+    const string chatMessage = "Write two short paragraphs about a duck.";
 
     var isFirstUpdate = true;
     var isFirstTextUpdate = true;
@@ -49,10 +49,10 @@ try
                 isFirstTextUpdate = false;
                 Terminal.WriteLine();
             }
-
-            Terminal.Write(update.Text);
         }
         
+        Terminal.Write(update.Text);
+
         var reasoning = update
             .Contents
             .OfType<TextReasoningContent>();
@@ -70,6 +70,7 @@ try
         response.Usage?.TotalTokenCount?.ToString() ?? "unknown";
     var duration = stopwatch.Elapsed.Humanize(precision: 2);
 
+    Terminal.WriteLine();
     Terminal.WriteLine();
     
     var thinkingTime = timeToFirstText?.Subtract(timeToFirstUpdate ?? TimeSpan.Zero);

@@ -76,7 +76,7 @@ You do not have to solve the last two here. Showing the thinking is step 8, and 
 
 ## Done when
 
-- [ ] Words appear as they are generated
+- [x] Words appear as they are generated
 - [x] Both times, the token count and the finish reason are shown
 - [x] Losing the connection halfway gives a clear message
 - [x] You can explain the difference between `Task` and `IAsyncEnumerable`
