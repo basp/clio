@@ -66,8 +66,8 @@ This list is what makes Clio more than a way to ask questions. Everything a harn
 ### Answers
 * If an answer fails and the question is already in the list the question should remain there - it has already been asked. To continue we should ask the model to "try again" or something similar; not pose the same question again.
 * Generally, a turn will have more output tokens than input when asking for text. If you're asking the model to analyze an image, or to summarize or categorize something, it's probably the other way around.
-* This means that the prompt **will** grow. How much it will grow depends on what you're doing with but expect it to grow exponentially over time.
-
+* This means that the prompt **will** grow. How much it will grow depends on what you're doing though. Under normal circumstances, assuming similarly sized turns, it grows linearly. The cumulative amount of input submitted grows quadratically. Prompt caching can substantially reduce how much of that input needs to be processed again.
+* 
 ## Try to break it
 
 - Tell the model your name, ask something else, then ask what your name is.
