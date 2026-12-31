@@ -63,6 +63,11 @@ This list is what makes Clio more than a way to ask questions. Everything a harn
 - An answer fails halfway. Your question is already in the list, but there is no answer. What should happen to it?
 - What happens to the input token count with every turn? Decision 8 is about what that costs.
 
+### Answers
+* If an answer fails and the question is already in the list the question should remain there - it has already been asked. To continue we should ask the model to "try again" or something similar; not pose the same question again.
+* Generally, a turn will have more output tokens than input when asking for text. If you're asking the model to analyze an image, or to summarize or categorize something, it's probably the other way around.
+* This means that the prompt **will** grow. How much it will grow depends on what you're doing with but expect it to grow exponentially over time.
+
 ## Try to break it
 
 - Tell the model your name, ask something else, then ask what your name is.
@@ -73,14 +78,22 @@ This list is what makes Clio more than a way to ask questions. Everything a harn
 
 You do not have to solve the last two here. Stopping an answer is step 6, and leaving out old thinking is step 8.
 
+#### Trying
+* Model seems to remember history. It can tell names and sometimes even multiple persons apart (when it's in a good mood) over a long period of time.
+* `Ctrl-C` is kind of odd right now, it doesn't really quit the application (I have to `Ctrl-Break` instead) and I suspect a handler is capturing the keypress. 
+* Quitting Ollama invokes `HandleIOError` which tells the user the answer is most likely incomplete. It keeps the REPL going.
+* All expected runtime errors keep the REPL going.
+* We can't use `Ctrl-C` anymore to quit the application. It will just cancel the current prompt and start a new one. To exit, use `Ctrl-Break` instead. Or prompt `/exit` or `/quit` to exit cleanly.
+* I wasn't able to force the model into a failed answer. However, the prompt loop seems to be quite resilient as I have to `Ctrl-Break` to force quit the process.
+
 ## Done when
 
 - [x] The model remembers something from two turns ago
-- [ ] A failed answer does not end the program, and the conversation still works afterward
-- [ ] Input and output tokens are shown for every turn
+- [x] A failed answer does not end the program, and the conversation still works afterward
+- [x] Input and output tokens are shown for every turn
 - [x] You can explain where the memory is
 - [x] The build gives no warnings
-- [ ] The code and this entry are committed
+- [x] The code and this entry are committed
 
 ## What happened
 At one point, during a longer conversation, **Qwen**'s internal reasoning seemed to lose track of the conversation, and it started wondering about what the last prompt was. This made me question the integrity of the history (the `ChatMessage` list) that I was passing along. So I added a `WriteHistory` method that prints the history **before** sending the request to the chat client. The `WriteHistory` method seems to show that the history is intact and in the expected order. So I suspect this lost state might be us pushing beyond the context window.

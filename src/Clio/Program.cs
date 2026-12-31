@@ -3,6 +3,7 @@ using Humanizer;
 using Microsoft.Extensions.AI;
 using OllamaSharp;
 using XenoAtom.Terminal;
+using XenoAtom.Terminal.UI;
 
 const int DefaultTimeoutSeconds = 100;
 const string UriString = "http://127.0.0.1:11434";
@@ -16,25 +17,15 @@ http.Timeout = TimeSpan.FromSeconds(DefaultTimeoutSeconds);
 
 using IChatClient chatClient = new OllamaApiClient(http, model);
 
-try
+return await LoopAsync(chatClient, CancellationToken.None);
+
+static IEnumerable<ChatMessage> Normalize(IEnumerable<ChatMessage> messages)
 {
-    return await LoopAsync(chatClient, CancellationToken.None);
-}
-catch (HttpRequestException ex) when (ex.StatusCode is null)
-{
-    return HandleConnectionFailure(ex);
-}
-catch (HttpRequestException ex)
-{
-    return HandleUnexpectedAnswer(ex);
-}
-catch (TaskCanceledException ex) when (ex.InnerException is TimeoutException)
-{
-    return HandleTaskCancelled(ex);
-}
-catch (IOException ex)
-{
-    return HandleIOError(ex);
+    return messages
+        .GroupBy(m => (m.Role, m.Contents))
+        .Select(g => new ChatMessage(
+            g.Key.Role, 
+            g.Key.Contents));
 }
 
 static int HandleConnectionFailure(Exception ex)
@@ -76,6 +67,14 @@ static int HandleIOError(Exception ex)
     return 1;
 }
 
+static int HandleOperationCancelled(Exception ex)
+{
+    Terminal.WriteLine();
+    Terminal.WriteLine();
+    Terminal.WriteMarkupLine($"The Ollama client was cancelled before the model could respond: [bold]{ex.Message}[/]");
+    return 1;
+}
+
 static void WriteMetrics(
     TimeSpan? timeToFirstUpdate,
     TimeSpan? timeToFirstText,
@@ -84,29 +83,35 @@ static void WriteMetrics(
 {
     var timeToFirstUpdateString = timeToFirstUpdate?.Humanize(precision: 2);
     var timeToFirstTextString = timeToFirstText?.Humanize(precision: 2);
+    var durationString = duration.Humanize(precision: 2);
     var totalTokenCountString = 
         chatResponse.Usage?.TotalTokenCount?.ToString() ?? "unknown";
+    var inputTokenCountString =
+        chatResponse.Usage?.InputTokenCount?.ToString() ?? "unknown";
+    var outputTokenCountString =
+        chatResponse.Usage?.OutputTokenCount?.ToString() ?? "unknown";
     var thinkingTimeString = 
         timeToFirstText?
             .Subtract(timeToFirstUpdate ?? TimeSpan.Zero)
             .Humanize(precision: 2);
-    var durationString = duration.Humanize(precision: 2);
     
     Terminal.WriteMarkupLine($"First update  : [bold]{timeToFirstUpdateString}[/]");
     Terminal.WriteMarkupLine($"First text    : [bold]{timeToFirstTextString}[/]");
     Terminal.WriteMarkupLine($"Thinking time : [bold]{thinkingTimeString}[/]");
     Terminal.WriteMarkupLine($"Finish reason : [bold]{chatResponse.FinishReason}[/]");
+    Terminal.WriteMarkupLine($"Input tokens  : [bold]{inputTokenCountString}[/]");
+    Terminal.WriteMarkupLine($"Output tokens : [bold]{outputTokenCountString}[/]");
     Terminal.WriteMarkupLine($"Tokens used   : [bold]{totalTokenCountString}[/]");
     Terminal.WriteMarkupLine($"Duration      : [bold]{durationString}[/]");
 }
 
-static void WriteHistory(IList<ChatMessage> messages)
-{
-    foreach (var message in messages)
-    {
-        Terminal.WriteMarkupLine($"[bold]{message.Role}[/]: {message.Text}");
-    }
-}
+// static void WriteHistory(IList<ChatMessage> messages)
+// {
+//     foreach (var message in messages)
+//     {
+//         Terminal.WriteMarkupLine($"[bold]{message.Role}[/]: {message.Text}");
+//     }
+// }
 
 static async Task<int> LoopAsync(
     IChatClient chatClient,
@@ -120,98 +125,76 @@ static async Task<int> LoopAsync(
 
     var chatOptions = new ChatOptions
     {
-        ModelId = Models.Qwen,
+        ModelId = model,
     };
     
     var messages = new List<ChatMessage>();
     
     while (true)
     {
-        var prompt = await Terminal.ReadLineAsync(
-            promptOptions,
-            cancellationToken);
-
-        if (string.IsNullOrWhiteSpace(prompt))
+        try
         {
-            // Ignore empty prompts.
-            continue;
-        }
+            var prompt = await Terminal.ReadLineAsync(
+                promptOptions,
+                cancellationToken);
+
+            if (string.IsNullOrWhiteSpace(prompt))
+            {
+                // Ignore empty prompts.
+                continue;
+            }
         
-        prompt = prompt.Trim();
-        if (prompt is "/exit")
+            prompt = prompt.Trim();
+        
+            if (prompt is "/exit")
+            {
+                // Exit normally.
+                break;
+            }
+
+            if (prompt is "/quit")
+            {
+                // Exit normally.
+                break;
+            }
+        
+            var stopwatch = Stopwatch.StartNew();
+        
+            var user = new ChatMessage(ChatRole.User, prompt);
+            messages.Add(user);
+
+            var turnResult = await OneTurnAsync(
+                chatClient,
+                [.. Normalize(messages)],
+                chatOptions, stopwatch, cancellationToken);
+            
+            Terminal.WriteLine();
+            WriteMetrics(
+                turnResult.TimeToFirstUpdate,
+                turnResult.TimeToFirstText,
+                turnResult.Duration,
+                turnResult.ChatResponse);
+        }
+        catch (HttpRequestException ex) when (ex.StatusCode is null)
         {
-            // Exit normally.
-            break;
+            HandleConnectionFailure(ex);
         }
-        
-        var stopwatch = Stopwatch.StartNew();
-        
-        var user = new ChatMessage(ChatRole.User, prompt);
-        messages.Add(user);
-        
-        WriteHistory(messages);
-
-        // var chunks = chatClient
-        //     .GetStreamingResponseAsync(
-        //         messages,
-        //         chatOptions,
-        //         cancellationToken);
-        //
-        // var isFirstUpdate = true;
-        // var isFirstTextUpdate = true;
-        // TimeSpan? timeToFirstUpdate = null;
-        // TimeSpan? timeToFirstText = null;
-        //
-        // List<ChatResponseUpdate> updates = [];
-        //
-        // await foreach (var update in chunks)
-        // {
-        //     if (isFirstUpdate)
-        //     {
-        //         timeToFirstUpdate = stopwatch.Elapsed;
-        //         isFirstUpdate = false;
-        //     }
-        //
-        //     if (!string.IsNullOrWhiteSpace(update.Text))
-        //     {
-        //         if (isFirstTextUpdate)
-        //         {
-        //             timeToFirstText = stopwatch.Elapsed;
-        //             isFirstTextUpdate = false;
-        //             Terminal.WriteLine();
-        //         }
-        //     }
-        //
-        //     Terminal.Write(update.Text);
-        //     
-        //     var reasoning = update
-        //         .Contents
-        //         .OfType<TextReasoningContent>();
-        //
-        //     foreach (var thought in reasoning)
-        //     {
-        //         Terminal.Write(thought.Text);
-        //     }
-        //     
-        //     updates.Add(update);
-        // }
-        //
-        // var duration = stopwatch.Elapsed;
-        // var response = updates.ToChatResponse();
-
-        var turnResult = await OneTurnAsync(
-            chatClient,
-            messages,
-            chatOptions, stopwatch, cancellationToken);
-        
-        messages.AddRange(turnResult.ChatResponse.Messages);
-        
-        Terminal.WriteLine();
-        WriteMetrics(
-            turnResult.TimeToFirstUpdate,
-            turnResult.TimeToFirstText,
-            turnResult.Duration,
-            turnResult.ChatResponse);
+        catch (HttpRequestException ex)
+        {
+            HandleUnexpectedAnswer(ex);
+        }
+        catch (TaskCanceledException ex) when (ex.InnerException is TimeoutException)
+        {
+            HandleTaskCancelled(ex);
+        }
+        catch (IOException ex)
+        {
+            HandleIOError(ex);
+        }
+        catch (OperationCanceledException ex)
+        {
+            HandleOperationCancelled(ex);
+        }
     }
 
     return 0;
@@ -236,7 +219,6 @@ static async Task<TurnResult> OneTurnAsync(
             history,
             chatOptions,
             cancellationToken);
-
     
     await foreach (var update in chunks)
     {
@@ -253,10 +235,12 @@ static async Task<TurnResult> OneTurnAsync(
                 timeToFirstText = stopwatch.Elapsed;
                 isFirstTextUpdate = false;
                 Terminal.WriteLine();
+                Terminal.WriteLine("---");
             }
         }
         
         Terminal.Write(update.Text);
+
             
         var reasoning = update
             .Contents
@@ -270,6 +254,9 @@ static async Task<TurnResult> OneTurnAsync(
         updates.Add(update);
     }
         
+    Terminal.WriteLine();
+    Terminal.WriteLine("---");
+
     var duration = stopwatch.Elapsed;
     var chatResponse = updates.ToChatResponse();
     return new TurnResult(
