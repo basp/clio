@@ -41,10 +41,16 @@ try
             isFirstUpdate = false;
         }
 
-        if (!string.IsNullOrWhiteSpace(update.Text) && isFirstTextUpdate)
+        if (!string.IsNullOrWhiteSpace(update.Text))
         {
-            timeToFirstText = stopwatch.Elapsed;
-            isFirstTextUpdate = false;
+            if (isFirstTextUpdate)
+            {
+                timeToFirstText = stopwatch.Elapsed;
+                isFirstTextUpdate = false;
+                Terminal.WriteLine();
+            }
+
+            Terminal.Write(update.Text);
         }
         
         var reasoning = update
@@ -64,10 +70,6 @@ try
         response.Usage?.TotalTokenCount?.ToString() ?? "unknown";
     var duration = stopwatch.Elapsed.Humanize(precision: 2);
 
-    Terminal.WriteLine();
-    
-    // Write final response.
-    Terminal.WriteLine(response.Text);
     Terminal.WriteLine();
     
     var thinkingTime = timeToFirstText?.Subtract(timeToFirstUpdate ?? TimeSpan.Zero);
