@@ -4,9 +4,9 @@ using Microsoft.Extensions.AI;
 using OllamaSharp;
 using XenoAtom.Terminal;
 
-const int DefaultTimeoutSeconds = 10;
+const int DefaultTimeoutSeconds = 100;
 const string UriString = "http://127.0.0.1:11434";
-const string model = Models.Smoll;
+const string model = Models.Qwen;
 
 using var http = new HttpClient();
 http.BaseAddress = new Uri(UriString);
@@ -70,7 +70,7 @@ try
     Terminal.WriteLine(response.Text);
     Terminal.WriteLine();
     
-    var thinkingTime = timeToFirstUpdate?.Subtract(timeToFirstText ?? TimeSpan.Zero);
+    var thinkingTime = timeToFirstText?.Subtract(timeToFirstUpdate ?? TimeSpan.Zero);
     
     // Metrics.
     Terminal.WriteMarkupLine($"First update  : [bold]{timeToFirstUpdate?.Humanize(precision: 2) ?? "unknown"}[/]");

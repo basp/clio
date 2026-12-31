@@ -25,7 +25,7 @@ The table below shows the duration values from previous step (`03-one-question`)
 | smollm2:135m | ~150 ms | ~500 ms |
 | qwen3.5:4b | ~12 s | ~10 s |
 
-Somewhat counter-intuitively, streaming is slower for a thinking model like `qwen3.5:4b`. However, keep in mind that we now are outputting each and every thinking token as the responses arrive, certainly not a super cheap operation. And doing things `async` doesn't automatically mean that they are faster.
+For a thinking model like `qwen3.5:4b`, the main benefit is that we can at least show *something* while the model is thinking. Either update a status indicator or output thinking tokens as they arrive. The small discrepancy in duration is most likely due to the model thinking longer on these runs.
 
 With a non-thinking model like `smollm2:135m` we do see an improvement. The total duration of streaming the complete response is still in the range of about 500 milliseconds. However, the **time to first text** is significantly faster.
 
@@ -76,7 +76,7 @@ You do not have to solve the last two here. Showing the thinking is step 8, and 
 
 ## Done when
 
-- [x] Words appear as they are generated
+- [ ] Words appear as they are generated
 - [x] Both times, the token count and the finish reason are shown
 - [x] Losing the connection halfway gives a clear message
 - [x] You can explain the difference between `Task` and `IAsyncEnumerable`
@@ -109,9 +109,7 @@ Conceptually, an `IEnumerable` is a stream of values that a client can pull in (
 
 In the case of `IEnumerable`, when the client requests the next value in the stream, the operation is synchronous. In other words, the client has to wait for the enumerator to obtain the next value in the stream. In other words, the enumerator is doing its work **on** the client's thread. The client has to wait before it can do anything else.
 
-In the case of an `IAsyncEnumerable`, the client does not have to wait on the enumerator to fetch its next value. The client can continue processing **while** the enumerator is performing the work on a background thread. It can do other things in between fetching subsequent values.
-
-The `async` keyword is syntactic sugar that tells the compiler to build a state machine so that the client and enumerator stay synchronized. 
+In the case of an `IAsyncEnumerable`, the client does not have to wait on the enumerator to fetch its next value. The client can continue processing while the enumerator is waiting on another operation to finish. The client can do other things in between subsequent values.
 
 ### Chat response contents
 I also got some experience inspecting the `Contents` property and playing around with that. I got a little bit confused about how results are returned, but I think I'm starting to understand it. I will probably need more experience and practice to fully internalize the model.
