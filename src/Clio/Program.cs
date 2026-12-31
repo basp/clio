@@ -3,7 +3,6 @@ using Humanizer;
 using Microsoft.Extensions.AI;
 using OllamaSharp;
 using XenoAtom.Terminal;
-using XenoAtom.Terminal.UI;
 
 const int DefaultTimeoutSeconds = 100;
 const string UriString = "http://127.0.0.1:11434";
@@ -28,15 +27,14 @@ static IEnumerable<ChatMessage> Normalize(IEnumerable<ChatMessage> messages)
             g.Key.Contents));
 }
 
-static int HandleConnectionFailure(Exception ex)
+static void HandleConnectionFailure(Exception ex)
 {
     Terminal.WriteLine($"Error connecting to Ollama: {ex.Message}");
     Terminal.WriteMarkupLine(
         $"Please make sure Ollama is running and accessible at [bold]{UriString}[/]");
-    return 1;
 }
 
-static int HandleUnexpectedAnswer(Exception ex)
+static void HandleUnexpectedAnswer(Exception ex)
 {
     Terminal.WriteLine($"Unexpected answer: {ex.Message}");
     Terminal.WriteMarkupLine(
@@ -44,19 +42,17 @@ static int HandleUnexpectedAnswer(Exception ex)
          Something answered at this address, but it returned an error. 
          Please validate that Ollama is running at [bold]{UriString}[/] and ensure that the model [bold]{model}[/] is available.
          """);
-    return 1;
 }
 
-static int HandleTaskCancelled(Exception ex)
+static void HandleTaskCancelled(Exception ex)
 {
     Terminal.WriteLine(
-        "The Ollama client timed out before the model could respond.");
+        $"The Ollama client timed out before the model could respond: {ex.Message}");
     Terminal.WriteLine(
         "Consider increasing the timeout, editing your prompt, or using a different model.");
-    return 1;
 }
 
-static int HandleIOError(Exception ex)
+static void HandleIOError(Exception ex)
 {
     // When this happens we are most likely in the middle of streaming.
     // Print blank lines to clearly separate the error message from the previous output.
@@ -64,15 +60,13 @@ static int HandleIOError(Exception ex)
     Terminal.WriteLine();
     Terminal.WriteMarkupLine($"The Ollama client encountered an IO error while communicating with the model: [bold]{ex.Message}[/]");
     Terminal.WriteLine("The answer is most likely incomplete.");
-    return 1;
 }
 
-static int HandleOperationCancelled(Exception ex)
+static void HandleOperationCancelled(Exception ex)
 {
     Terminal.WriteLine();
     Terminal.WriteLine();
     Terminal.WriteMarkupLine($"The Ollama client was cancelled before the model could respond: [bold]{ex.Message}[/]");
-    return 1;
 }
 
 static void WriteMetrics(
