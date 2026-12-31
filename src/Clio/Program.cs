@@ -105,14 +105,6 @@ static void WriteMetrics(
     Terminal.WriteMarkupLine($"Duration      : [bold]{durationString}[/]");
 }
 
-// static void WriteHistory(IList<ChatMessage> messages)
-// {
-//     foreach (var message in messages)
-//     {
-//         Terminal.WriteMarkupLine($"[bold]{message.Role}[/]: {message.Text}");
-//     }
-// }
-
 static async Task<int> LoopAsync(
     IChatClient chatClient,
     CancellationToken cancellationToken)
