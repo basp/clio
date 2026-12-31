@@ -6,7 +6,7 @@ using XenoAtom.Terminal;
 
 const int DefaultTimeoutSeconds = 100;
 const string UriString = "http://127.0.0.1:11434";
-const string model = Models.Qwen;
+const string model = Models.Clio;
 
 using var http = new HttpClient();
 http.BaseAddress = new Uri(UriString);
@@ -17,15 +17,6 @@ http.Timeout = TimeSpan.FromSeconds(DefaultTimeoutSeconds);
 using IChatClient chatClient = new OllamaApiClient(http, model);
 
 return await LoopAsync(chatClient, CancellationToken.None);
-
-static IEnumerable<ChatMessage> Normalize(IEnumerable<ChatMessage> messages)
-{
-    return messages
-        .GroupBy(m => (m.Role, m.Contents))
-        .Select(g => new ChatMessage(
-            g.Key.Role, 
-            g.Key.Contents));
-}
 
 static void HandleConnectionFailure(Exception ex)
 {
@@ -124,6 +115,11 @@ static async Task<int> LoopAsync(
                 promptOptions,
                 cancellationToken);
 
+            if (prompt is null)
+            {
+                break;
+            }
+
             if (string.IsNullOrWhiteSpace(prompt))
             {
                 // Ignore empty prompts.
@@ -131,7 +127,7 @@ static async Task<int> LoopAsync(
             }
         
             prompt = prompt.Trim();
-        
+            
             if (prompt is "/exit")
             {
                 // Exit normally.
@@ -143,6 +139,12 @@ static async Task<int> LoopAsync(
                 // Exit normally.
                 break;
             }
+
+            if (prompt is "/history")
+            {
+                WriteHistory(messages);
+                continue;
+            }
         
             var stopwatch = Stopwatch.StartNew();
         
@@ -151,8 +153,10 @@ static async Task<int> LoopAsync(
 
             var turnResult = await OneTurnAsync(
                 chatClient,
-                [.. Normalize(messages)],
+                messages,
                 chatOptions, stopwatch, cancellationToken);
+            
+            messages.AddRange(turnResult.ChatResponse.Messages);
             
             Terminal.WriteLine();
             WriteMetrics(
@@ -184,6 +188,14 @@ static async Task<int> LoopAsync(
     }
 
     return 0;
+}
+
+static void WriteHistory(IEnumerable<ChatMessage> history)
+{
+    foreach (var message in history)
+    {
+        Terminal.WriteMarkupLine($"[bold]{message.Role}:[/] {message.Text}");
+    }
 }
 
 static async Task<TurnResult> OneTurnAsync(
@@ -257,6 +269,7 @@ internal static class Models
 {
     public const string Smoll = "smollm2:135m";
     public const string Qwen = "qwen3.5:4b";
+    public const string Clio = "clio";
 }
 
 internal sealed record TurnResult(
