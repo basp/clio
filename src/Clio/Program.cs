@@ -4,9 +4,9 @@ using Microsoft.Extensions.AI;
 using OllamaSharp;
 using XenoAtom.Terminal;
 
-const int DefaultTimeoutSeconds = 100;
+const int DefaultTimeoutSeconds = 10;
 const string UriString = "http://127.0.0.1:11434";
-const string model = Models.Qwen;
+const string model = Models.Smoll;
 
 using var http = new HttpClient();
 http.BaseAddress = new Uri(UriString);
@@ -21,10 +21,13 @@ var stopwatch = Stopwatch.StartNew();
 
 try
 {
-    const string chatMessage = "Write me a short sentence about a duck. Limit to 20 words.";
+    const string chatMessage = "Write a sentence about a duck.";
 
     var isFirstUpdate = true;
-    var timeToFirstUpdate = "unknown";
+    var isFirstTextUpdate = true;
+    TimeSpan? timeToFirstUpdate = null;
+    TimeSpan? timeToFirstText = null;
+    
     List<ChatResponseUpdate> updates = [];
 
     var chunks =
@@ -34,35 +37,26 @@ try
     {
         if (isFirstUpdate)
         {
-            timeToFirstUpdate = stopwatch.Elapsed.Humanize(precision: 2);
+            timeToFirstUpdate = stopwatch.Elapsed;
             isFirstUpdate = false;
         }
 
-        var textContent = update.Contents
-            .OfType<TextContent>()
-            .FirstOrDefault();
-        
-        if (!string.IsNullOrWhiteSpace(textContent?.Text))
+        if (!string.IsNullOrWhiteSpace(update.Text) && isFirstTextUpdate)
         {
-            Terminal.WriteLine($"<{textContent.Text.Trim()}>");
+            timeToFirstText = stopwatch.Elapsed;
+            isFirstTextUpdate = false;
         }
-
-        var reasoning = update.Contents
+        
+        var reasoning = update
+            .Contents
             .OfType<TextReasoningContent>();
 
         foreach (var thought in reasoning)
         {
-            // Getting some weird output here, not coherent thoughts, more
-            // like tags or instructions. I was expecting thinking content.
-            Terminal.WriteLine(thought.Text);
+            Terminal.Write(thought.Text);
         }
         
         updates.Add(update);
-        
-        if (!string.IsNullOrWhiteSpace(update.Text))
-        {
-            Terminal.Write($"({update.Text.Trim()})");
-        }
     }
 
     var response = updates.ToChatResponse();
@@ -71,9 +65,17 @@ try
     var duration = stopwatch.Elapsed.Humanize(precision: 2);
 
     Terminal.WriteLine();
+    
+    // Write final response.
     Terminal.WriteLine(response.Text);
     Terminal.WriteLine();
-    Terminal.WriteMarkupLine($"First update  : [bold]{timeToFirstUpdate}[/]");
+    
+    var thinkingTime = timeToFirstUpdate?.Subtract(timeToFirstText ?? TimeSpan.Zero);
+    
+    // Metrics.
+    Terminal.WriteMarkupLine($"First update  : [bold]{timeToFirstUpdate?.Humanize(precision: 2) ?? "unknown"}[/]");
+    Terminal.WriteMarkupLine($"First text    : [bold]{timeToFirstText?.Humanize(precision: 2) ?? "unknown"}[/]");
+    Terminal.WriteMarkupLine($"Thinking time : [bold]{thinkingTime?.Humanize(precision: 2) ?? "unknown"}[/]");
     Terminal.WriteMarkupLine($"Finish reason : [bold]{response.FinishReason}[/]");
     Terminal.WriteMarkupLine($"Tokens used   : [bold]{totalTokenCount}[/]");
     Terminal.WriteMarkupLine($"Duration      : [bold]{duration}[/]");
@@ -105,20 +107,17 @@ catch (TaskCanceledException ex) when (ex.InnerException is TimeoutException)
         "Consider increasing the timeout, editing your prompt, or using a different model.");
     return 1;
 }
-catch (HttpIOException ex)
+catch (IOException ex)
 {
     // When this happens we are most likely in the middle of streaming.
     // Print blank lines to clearly separate the error message from the previous output.
     Terminal.WriteLine();
     Terminal.WriteLine();
-    Terminal.WriteMarkupLine(
-        $"The Ollama client encountered an IO error while communicating with the model: [bold]{ex.Message}[/]");
-    // We should deal with this later. Eventually, we probably don't want the application to exit.
-    Terminal.WriteLine(
-        "This is expected behavior if the user cancelled the task.");
+    Terminal.WriteMarkupLine($"The Ollama client encountered an IO error while communicating with the model: [bold]{ex.Message}[/]");
+    Terminal.WriteLine("The answer is most likely incomplete.");
     return 1;
 }
-
+ 
 // Selection of models for testing, so we can easily switch between them.
 internal static class Models
 {

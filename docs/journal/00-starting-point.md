@@ -117,7 +117,7 @@ What is happening here? To be honest, I don't really know, but since the delta c
 My conclusion? A *warmup request* (i.e. empty chat prompt) is probably a good idea. We want this anyway so that we can distinguish between warmup and thinking phase. I'm still not sure why we get so inflated results, needs more investigation.
 
 #### Update on eval rate
-It's not the warm versus cold start that causes the discrepancy in eval numbers. It's the fact that Ollama caches a lot of the prompt so the `prompt eval rate` during a warm start is actually deflated (due to the caching). In the `--verbose` output we can actually see this, look at the `prompt eval cached` value and there's a big chance it will be very near to the `prompt eval count` value. All those cached values are **not** counted in the `eval rate` so that is why it is lowering during warm runs.
+It's not the warm versus cold start that causes the discrepancy in eval numbers. It's the fact that Ollama caches a lot of the prompt so the `prompt eval rate` during a warm start is actually deflated (due to the caching). In the `--verbose` output we can actually see this, look at the `prompt eval cached` value and there's a big chance it will be very near to the `prompt eval count` value. All those cached values are **not** counted in the `prompt eval rate` so that is why it reports a lower rate during warm runs.
 
 One way to evaluate this is to use a similarly sized but different file. Even changing the first word is ok. If we use that, the numbers should be more reflective of the actual eval rate. Alternating between two very similar files (one is a slightly altered copy of the other) we can see that results are consistent. 
 
