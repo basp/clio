@@ -16,23 +16,228 @@ http.Timeout = TimeSpan.FromSeconds(DefaultTimeoutSeconds);
 
 using IChatClient chatClient = new OllamaApiClient(http, model);
 
-// Keeping the stopwatch for now, useful for development.
-var stopwatch = Stopwatch.StartNew();
-
 try
 {
-    const string chatMessage = "Write two short paragraphs about a duck.";
+    return await LoopAsync(chatClient, CancellationToken.None);
+}
+catch (HttpRequestException ex) when (ex.StatusCode is null)
+{
+    return HandleConnectionFailure(ex);
+}
+catch (HttpRequestException ex)
+{
+    return HandleUnexpectedAnswer(ex);
+}
+catch (TaskCanceledException ex) when (ex.InnerException is TimeoutException)
+{
+    return HandleTaskCancelled(ex);
+}
+catch (IOException ex)
+{
+    return HandleIOError(ex);
+}
 
+static int HandleConnectionFailure(Exception ex)
+{
+    Terminal.WriteLine($"Error connecting to Ollama: {ex.Message}");
+    Terminal.WriteMarkupLine(
+        $"Please make sure Ollama is running and accessible at [bold]{UriString}[/]");
+    return 1;
+}
+
+static int HandleUnexpectedAnswer(Exception ex)
+{
+    Terminal.WriteLine($"Unexpected answer: {ex.Message}");
+    Terminal.WriteMarkupLine(
+        $"""
+         Something answered at this address, but it returned an error. 
+         Please validate that Ollama is running at [bold]{UriString}[/] and ensure that the model [bold]{model}[/] is available.
+         """);
+    return 1;
+}
+
+static int HandleTaskCancelled(Exception ex)
+{
+    Terminal.WriteLine(
+        "The Ollama client timed out before the model could respond.");
+    Terminal.WriteLine(
+        "Consider increasing the timeout, editing your prompt, or using a different model.");
+    return 1;
+}
+
+static int HandleIOError(Exception ex)
+{
+    // When this happens we are most likely in the middle of streaming.
+    // Print blank lines to clearly separate the error message from the previous output.
+    Terminal.WriteLine();
+    Terminal.WriteLine();
+    Terminal.WriteMarkupLine($"The Ollama client encountered an IO error while communicating with the model: [bold]{ex.Message}[/]");
+    Terminal.WriteLine("The answer is most likely incomplete.");
+    return 1;
+}
+
+static void WriteMetrics(
+    TimeSpan? timeToFirstUpdate,
+    TimeSpan? timeToFirstText,
+    TimeSpan duration,
+    ChatResponse chatResponse)
+{
+    var timeToFirstUpdateString = timeToFirstUpdate?.Humanize(precision: 2);
+    var timeToFirstTextString = timeToFirstText?.Humanize(precision: 2);
+    var totalTokenCountString = 
+        chatResponse.Usage?.TotalTokenCount?.ToString() ?? "unknown";
+    var thinkingTimeString = 
+        timeToFirstText?
+            .Subtract(timeToFirstUpdate ?? TimeSpan.Zero)
+            .Humanize(precision: 2);
+    var durationString = duration.Humanize(precision: 2);
+    
+    Terminal.WriteMarkupLine($"First update  : [bold]{timeToFirstUpdateString}[/]");
+    Terminal.WriteMarkupLine($"First text    : [bold]{timeToFirstTextString}[/]");
+    Terminal.WriteMarkupLine($"Thinking time : [bold]{thinkingTimeString}[/]");
+    Terminal.WriteMarkupLine($"Finish reason : [bold]{chatResponse.FinishReason}[/]");
+    Terminal.WriteMarkupLine($"Tokens used   : [bold]{totalTokenCountString}[/]");
+    Terminal.WriteMarkupLine($"Duration      : [bold]{durationString}[/]");
+}
+
+static void WriteHistory(IList<ChatMessage> messages)
+{
+    foreach (var message in messages)
+    {
+        Terminal.WriteMarkupLine($"[bold]{message.Role}[/]: {message.Text}");
+    }
+}
+
+static async Task<int> LoopAsync(
+    IChatClient chatClient,
+    CancellationToken cancellationToken)
+{
+    var promptOptions = new TerminalReadLineOptions
+    {
+        Prompt = "> ",
+        Echo = true,
+    };
+
+    var chatOptions = new ChatOptions
+    {
+        ModelId = Models.Qwen,
+    };
+    
+    var messages = new List<ChatMessage>();
+    
+    while (true)
+    {
+        var prompt = await Terminal.ReadLineAsync(
+            promptOptions,
+            cancellationToken);
+
+        if (string.IsNullOrWhiteSpace(prompt))
+        {
+            // Ignore empty prompts.
+            continue;
+        }
+        
+        prompt = prompt.Trim();
+        if (prompt is "/exit")
+        {
+            // Exit normally.
+            break;
+        }
+        
+        var stopwatch = Stopwatch.StartNew();
+        
+        var user = new ChatMessage(ChatRole.User, prompt);
+        messages.Add(user);
+        
+        WriteHistory(messages);
+
+        // var chunks = chatClient
+        //     .GetStreamingResponseAsync(
+        //         messages,
+        //         chatOptions,
+        //         cancellationToken);
+        //
+        // var isFirstUpdate = true;
+        // var isFirstTextUpdate = true;
+        // TimeSpan? timeToFirstUpdate = null;
+        // TimeSpan? timeToFirstText = null;
+        //
+        // List<ChatResponseUpdate> updates = [];
+        //
+        // await foreach (var update in chunks)
+        // {
+        //     if (isFirstUpdate)
+        //     {
+        //         timeToFirstUpdate = stopwatch.Elapsed;
+        //         isFirstUpdate = false;
+        //     }
+        //
+        //     if (!string.IsNullOrWhiteSpace(update.Text))
+        //     {
+        //         if (isFirstTextUpdate)
+        //         {
+        //             timeToFirstText = stopwatch.Elapsed;
+        //             isFirstTextUpdate = false;
+        //             Terminal.WriteLine();
+        //         }
+        //     }
+        //
+        //     Terminal.Write(update.Text);
+        //     
+        //     var reasoning = update
+        //         .Contents
+        //         .OfType<TextReasoningContent>();
+        //
+        //     foreach (var thought in reasoning)
+        //     {
+        //         Terminal.Write(thought.Text);
+        //     }
+        //     
+        //     updates.Add(update);
+        // }
+        //
+        // var duration = stopwatch.Elapsed;
+        // var response = updates.ToChatResponse();
+
+        var turnResult = await OneTurnAsync(
+            chatClient,
+            messages,
+            chatOptions, stopwatch, cancellationToken);
+        
+        messages.AddRange(turnResult.ChatResponse.Messages);
+        
+        Terminal.WriteLine();
+        WriteMetrics(
+            turnResult.TimeToFirstUpdate,
+            turnResult.TimeToFirstText,
+            turnResult.Duration,
+            turnResult.ChatResponse);
+    }
+
+    return 0;
+}
+
+static async Task<TurnResult> OneTurnAsync(
+    IChatClient chatClient,
+    IList<ChatMessage> history,
+    ChatOptions chatOptions,
+    Stopwatch stopwatch,
+    CancellationToken cancellationToken)
+{
     var isFirstUpdate = true;
     var isFirstTextUpdate = true;
     TimeSpan? timeToFirstUpdate = null;
     TimeSpan? timeToFirstText = null;
     
     List<ChatResponseUpdate> updates = [];
+ 
+    var chunks = chatClient
+        .GetStreamingResponseAsync(
+            history,
+            chatOptions,
+            cancellationToken);
 
-    var chunks =
-        chatClient.GetStreamingResponseAsync(chatMessage);
-
+    
     await foreach (var update in chunks)
     {
         if (isFirstUpdate)
@@ -52,7 +257,7 @@ try
         }
         
         Terminal.Write(update.Text);
-
+            
         var reasoning = update
             .Contents
             .OfType<TextReasoningContent>();
@@ -61,69 +266,28 @@ try
         {
             Terminal.Write(thought.Text);
         }
-        
+            
         updates.Add(update);
     }
+        
+    var duration = stopwatch.Elapsed;
+    var chatResponse = updates.ToChatResponse();
+    return new TurnResult(
+        timeToFirstUpdate,
+        timeToFirstText,
+        chatResponse, 
+        duration);
+}
 
-    var response = updates.ToChatResponse();
-    var totalTokenCount = 
-        response.Usage?.TotalTokenCount?.ToString() ?? "unknown";
-    var duration = stopwatch.Elapsed.Humanize(precision: 2);
-
-    Terminal.WriteLine();
-    Terminal.WriteLine();
-    
-    var thinkingTime = timeToFirstText?.Subtract(timeToFirstUpdate ?? TimeSpan.Zero);
-    
-    // Metrics.
-    Terminal.WriteMarkupLine($"First update  : [bold]{timeToFirstUpdate?.Humanize(precision: 2) ?? "unknown"}[/]");
-    Terminal.WriteMarkupLine($"First text    : [bold]{timeToFirstText?.Humanize(precision: 2) ?? "unknown"}[/]");
-    Terminal.WriteMarkupLine($"Thinking time : [bold]{thinkingTime?.Humanize(precision: 2) ?? "unknown"}[/]");
-    Terminal.WriteMarkupLine($"Finish reason : [bold]{response.FinishReason}[/]");
-    Terminal.WriteMarkupLine($"Tokens used   : [bold]{totalTokenCount}[/]");
-    Terminal.WriteMarkupLine($"Duration      : [bold]{duration}[/]");
-    
-    return 0;
-}
-catch (HttpRequestException ex) when (ex.StatusCode is null)
-{
-    Terminal.WriteLine($"Error connecting to Ollama: {ex.Message}");
-    Terminal.WriteMarkupLine(
-        $"Please make sure Ollama is running and accessible at [bold]{UriString}[/]");
-    return 1;
-}
-catch (HttpRequestException ex)
-{
-    Terminal.WriteLine($"Unexpected answer: {ex.Message}");
-    Terminal.WriteMarkupLine(
-        $"""
-         Something answered at this address, but it returned an error. 
-         Please validate that Ollama is running at [bold]{UriString}[/] and ensure that the model [bold]{model}[/] is available.
-         """);
-    return 1;
-}
-catch (TaskCanceledException ex) when (ex.InnerException is TimeoutException)
-{
-    Terminal.WriteLine(
-        "The Ollama client timed out before the model could respond.");
-    Terminal.WriteLine(
-        "Consider increasing the timeout, editing your prompt, or using a different model.");
-    return 1;
-}
-catch (IOException ex)
-{
-    // When this happens we are most likely in the middle of streaming.
-    // Print blank lines to clearly separate the error message from the previous output.
-    Terminal.WriteLine();
-    Terminal.WriteLine();
-    Terminal.WriteMarkupLine($"The Ollama client encountered an IO error while communicating with the model: [bold]{ex.Message}[/]");
-    Terminal.WriteLine("The answer is most likely incomplete.");
-    return 1;
-}
- 
 // Selection of models for testing, so we can easily switch between them.
 internal static class Models
 {
     public const string Smoll = "smollm2:135m";
     public const string Qwen = "qwen3.5:4b";
 }
+
+internal sealed record TurnResult(
+    TimeSpan? TimeToFirstUpdate,
+    TimeSpan? TimeToFirstText,
+    ChatResponse ChatResponse,
+    TimeSpan Duration);

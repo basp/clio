@@ -5,12 +5,23 @@
 You type a message, the model answers, and you can keep going. The model remembers what was said before.
 
 ## My prediction
-
-> Write this before doing any step 5 work.
-
 After ten questions and answers, does the time until the first update grow, shrink or stay the same? Why?
 
-*To fill in.*
+### Instinct
+> Written before doing any step 5 work.
+
+I think for a non-thinking model like `smollm2:135m` the time until first update might increase a little bit but not by much. Not in a way that would affect the overal user experience. I suspect it will find a first vector soon enough and then just start blindly following a path until it hits some kind of internal or external limit.
+
+For a thinking model like `qwen3.5:4b`, I suspect that the time **will** increase in a significant way. My instinct is that a more complex prompt will lead to longer internal debates (thinking time). If this is the case, it should affect the time until the first actual response chunk arrives.
+
+### Findings
+> Written during or after doing some step 5 work.
+
+For a thinking model like `qwen3.5:4b` the **time to first update** stays pretty consistent around 500 ms throughout the conversation. But this is just the start of the thinking phase. The **time to first text** tends to increase as the stories get more complex. I don't think this is necessarily the cause of a *longer* prompt. I think a very long prompt that boils down to a simple ask will still invoke a swift response. Conversely, a short but complicated prompt can cause a very long thinking phase.
+
+However, during a longer chat session, the model has to keep track of what is what, who is who and the topic and subjects of the conversation. In this circumstance, especially when the user is not always perfectly clear, the model might lose track of one or more of these context variables. And in general, it has to reason a lot more to keep track of them. Don't be surprised to see **lots** of `*Wait, ...*` messages in the thinking output when the model is self-correcting.
+
+The chat history gets longer and the model often has to reason more deliberately in order track the events and who is who of the fictional stories. For a relatively small model like `qwen3.5:4b`, it does a reasonably good job of playing along as a fictional character. And it can handle surprisingly long conversations (at least it does a lot better job than I expected). Even after a relatively long session, **time to first text** is still under 30 seconds, which I find acceptable given my hardware.
 
 ## The new idea: the model remembers nothing
 
@@ -64,16 +75,16 @@ You do not have to solve the last two here. Stopping an answer is step 6, and le
 
 ## Done when
 
-- [ ] The model remembers something from two turns ago
-- [ ] A failed answer does not end the program, and the conversation still works afterwards
+- [x] The model remembers something from two turns ago
+- [ ] A failed answer does not end the program, and the conversation still works afterward
 - [ ] Input and output tokens are shown for every turn
-- [ ] You can explain where the memory is
-- [ ] The build gives no warnings
+- [x] You can explain where the memory is
+- [x] The build gives no warnings
 - [ ] The code and this entry are committed
 
 ## What happened
+At one point, during a longer conversation, **Qwen**'s internal reasoning seemed to lose track of the conversation, and it started wondering about what the last prompt was. This made me question the integrity of the history (the `ChatMessage` list) that I was passing along. So I added a `WriteHistory` method that prints the history **before** sending the request to the chat client. The `WriteHistory` method seems to show that the history is intact and in the expected order. So I suspect this lost state might be us pushing beyond the context window.
 
-*To fill in.*
 
 ## What I learned
 
