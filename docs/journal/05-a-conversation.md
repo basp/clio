@@ -10,7 +10,7 @@ After ten questions and answers, does the time until the first update grow, shri
 ### Instinct
 > Written before doing any step 5 work.
 
-I think for a non-thinking model like `smollm2:135m` the time until first update might increase a little bit but not by much. Not in a way that would affect the overal user experience. I suspect it will find a first vector soon enough and then just start blindly following a path until it hits some kind of internal or external limit.
+I think for a non-thinking model like `smollm2:135m` the time until first update might increase a little bit but not by much. Not in a way that would affect the overall user experience. I suspect it will find a first vector soon enough and then just start blindly following a path until it hits some kind of internal or external limit.
 
 For a thinking model like `qwen3.5:4b`, I suspect that the time **will** increase in a significant way. My instinct is that a more complex prompt will lead to longer internal debates (thinking time). If this is the case, it should affect the time until the first actual response chunk arrives.
 
@@ -93,7 +93,7 @@ You do not have to solve the last two here. Stopping an answer is step 6, and le
 - [x] Input and output tokens are shown for every turn
 - [x] You can explain where the memory is
 - [x] The build gives no warnings
-- [ ] The code and this entry are committed
+- [x] The code and this entry are committed
 
 ## What happened
 At one point, during a longer conversation, **Qwen**'s internal reasoning seemed to lose track of the conversation, and it started wondering about what the last prompt was. This made me question the integrity of the history (the `ChatMessage` list) that I was passing along. So I added a `WriteHistory` method that prints the history **before** sending the request to the chat client. The `WriteHistory` method seems to show that the history is intact and in the expected order. So I suspect this lost state might be us pushing beyond the context window.
@@ -221,7 +221,7 @@ Output tokens : 58
 Tokens used   : 315
 Duration      : 450 milliseconds
 ```
-Now the duck (Joey) has only one slender leg, apparently. I'm not sure what happened to the other one. Is it gone? Or maybe it's not slender anymore? Anyway, it hilarious to see `smollm2`'s obsession with slenderness.
+Now the duck (Joey) has only one slender leg, apparently. I'm not sure what happened to the other one. Is it gone? Or maybe it's not slender anymore? Anyway, it's hilarious to see `smollm2`'s obsession with slenderness.
 
 I attempt to give the cat a persona as well:
 ```
@@ -242,7 +242,7 @@ Duration      : 380 milliseconds
 ```
 And again with the slender legs. Hehe, I guess whoever trained this model had a real obsession with tails and slender legs. Maybe he or she was into furries?
 
-I then to proceed by asking the model why it's so obsessed with slender legs and tails. I add in some other random questions and a few turns later I ask it to remember the duck (Joey):
+I then proceeded by asking the model why it's so obsessed with slender legs and tails. I add in some other random questions and a few turns later I ask it to remember the duck (Joey):
 
 ```
 > Ok do you remember the duck from a few turns ago?
@@ -355,7 +355,7 @@ We restructured the application a bit, so I learned a little bit how to deal wit
 Most of the details of what I learned are already captured in different sections of this journal.
 
 ### Turn metrics
-Below is a some recorded metrics of a somewhat long conversation. This is with a model based on `qwen3.5:4b` doing a random role playing session. I didn't give any extra instructions and the modelfile doesn't have any specific response lenght instructions.
+Below is a some recorded metrics of a somewhat long conversation. This is with a model based on `qwen3.5:4b` doing a random role playing session. I didn't give any extra instructions and the modelfile doesn't have any specific response length instructions.
 
 | Turn | Input | ΔInput  | Output | Total | First update | First text | Note |
 |------|-------|----------|--------|-------|--------------|------------|------------|

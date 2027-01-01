@@ -6,7 +6,7 @@ using XenoAtom.Terminal;
 
 const int DefaultTimeoutSeconds = 100;
 const string UriString = "http://127.0.0.1:11434";
-const string model = Models.Smoll;
+const string model = Models.Xianna;
 
 using var http = new HttpClient();
 http.BaseAddress = new Uri(UriString);
