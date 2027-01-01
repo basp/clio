@@ -155,8 +155,6 @@ static async Task<int> LoopAsync(
             var user = new ChatMessage(ChatRole.User, prompt);
             messages.Add(user);
 
-            WriteHistory(messages);
-
             using var turn = new CancellationTokenSource();
             var watcher = WatchForCtrlCAsync(turn);
             TurnResult turnResult;
@@ -212,6 +210,7 @@ static async Task<int> LoopAsync(
     return 0;
 }
 
+// Useful for debugging, sometimes.
 static void WriteHistory(IEnumerable<ChatMessage> history)
 {
     foreach (var message in history)
