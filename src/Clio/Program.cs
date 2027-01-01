@@ -204,7 +204,8 @@ static async Task<int> LoopAsync(
         }
         catch (OperationCanceledException)
         {
-            Terminal.WriteLine();
+            Terminal.Write("\r");
+            Terminal.Clear(TerminalClearKind.Line);
         }
     }
 
