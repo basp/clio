@@ -1,0 +1,97 @@
+# Step 6: Stop an answer
+
+## Goal
+
+You can stop an answer while it is being written, and carry on with the conversation.
+
+Step 5 showed why: smollm2 started a song about birds, never stopped singing, and the only way out was to kill the process.
+
+## My prediction
+
+> Write this before doing any step 6 work.
+
+You stop an answer halfway and then ask "can you finish that?" What will the model do, and what does that depend on?
+
+*To fill in.*
+
+## The new idea: cancelling is a request
+
+Nothing in .NET forces a running operation to stop. Instead, you ask it to:
+
+- A `CancellationTokenSource` is the button. Calling `Cancel()` presses it.
+- Its `Token` is passed along to the work, which checks it and stops by itself.
+
+`OneTurnAsync` already accepts a token and passes it on. Until now it was `CancellationToken.None`, a button nobody can press.
+
+**A button works once.** After it has been pressed it stays pressed, so every turn needs a new one.
+
+## Why Ctrl+C behaves oddly now
+
+The terminal library does not end the program on Ctrl+C. It puts an event in a queue, and somebody has to read that queue.
+
+- **While you type,** `ReadLineAsync` reads the queue, sees Ctrl+C and throws `OperationCanceledException`.
+- **While the model answers,** nobody reads the queue. The event waits until the next `ReadLineAsync`, which is then cancelled straight away.
+
+So during an answer, two things have to happen at the same time: reading the answer, and watching the queue.
+
+## To do
+
+1. Create a new `CancellationTokenSource` for every turn, and pass its token to `OneTurnAsync`.
+2. During a turn, also read `Terminal.ReadEventsAsync`. Cancel the turn when a `TerminalSignalEvent` arrives.
+3. Stop watching as soon as the turn ends, and wait until it has really stopped. Otherwise the watcher and the next `ReadLineAsync` both read the queue, and your typing gets lost between them.
+4. Decide what to keep of a stopped answer. See below.
+5. Show clearly that an answer was stopped.
+6. Give Ctrl+C its own behaviour at the prompt. The message about the Ollama client is not true there.
+7. Update the status in the README.
+
+## A trap: a stopped answer may look like a finished one
+
+OllamaSharp does not always throw when you cancel:
+
+| When you cancel | What happens |
+|---|---|
+| Before the answer starts | `OperationCanceledException` |
+| While the answer is streaming | The stream simply ends, without an exception |
+
+In the second case `OneTurnAsync` returns normally with half an answer. Check the token after the loop to tell the difference. The finish reason and token counts are missing too, because they come with the last update.
+
+## Questions to answer while building
+
+What should the model remember of a stopped answer?
+
+- **Keep the visible text.** "Can you finish that?" works, but the model may not know it was interrupted.
+- **Remove it.** The conversation stays clean, but the model has not seen what you have read.
+
+Also decide what happens when only thinking had arrived. An assistant message without any text should not go into the list.
+
+## Try to break it
+
+- Ask smollm2 for a small song about a bird, and stop it.
+- Stop before the first update, for example during a cold start.
+- Stop while Qwen is thinking, then look at `/history`.
+- Stop an answer and ask "can you finish that?"
+- Press Ctrl+C twice quickly. Is the next prompt still normal?
+- Type something while the model is answering. Where does it go?
+- After stopping, is the GPU really idle? Use `nvidia-smi`.
+
+## Done when
+
+- [ ] Ctrl+C stops an answer, and the next prompt works normally
+- [ ] Stopping works before the first update, during thinking and during the answer
+- [ ] It is clear on the screen that the answer was stopped
+- [ ] You have decided what stays in the history, and written down why
+- [ ] Ctrl+C at the prompt does something sensible
+- [ ] The build gives no warnings
+- [ ] The code and this entry are committed
+
+## What happened
+
+*To fill in.*
+
+## What I learned
+
+*To fill in.*
+
+## Next
+
+Step 7: choose the model, system prompt and context size.
