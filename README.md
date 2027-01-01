@@ -8,7 +8,8 @@ Clio is a small terminal application for working with language models that run l
 * ~~Step 3 - one question~~ (done)
 * ~~Step 4 - stream the answer~~ (done)
 * ~~Step 5 - chat with a local model~~ (done)
-* Step 6 - stop an answer (next)
+* ~~Step 6 - stop an answer with Ctrl+C~~ (done)
+* Step 7 - choose the model, system prompt and context size (next)
 
 ## What it should do
 

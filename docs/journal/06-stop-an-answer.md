@@ -103,21 +103,27 @@ Also decide what happens when only thinking had arrived. An assistant message wi
 
 ## Done when
 
-- [ ] Ctrl+C stops an answer, and the next prompt works normally
-- [ ] Stopping works before the first update, during thinking and during the answer
-- [ ] It is clear on the screen that the answer was stopped
-- [ ] You have decided what stays in the history, and written down why
-- [ ] Ctrl+C at the prompt does something sensible
-- [ ] The build gives no warnings
-- [ ] The code and this entry are committed
+- [x] Ctrl+C stops an answer, and the next prompt works normally
+- [x] Stopping works before the first update, during thinking and during the answer
+- [x] It is clear on the screen that the answer was stopped
+- [x] You have decided what stays in the history, and written down why
+- [x] Ctrl+C at the prompt does something sensible
+- [x] The build gives no warnings
+- [x] The code and this entry are committed
 
 ## What happened
 
-*To fill in.*
+With `xianna` running in Ollama, a virtual terminal sent Ctrl+C before the first update, during thinking and during the answer. Each time Clio printed `Answer stopped.` and returned to the prompt. `/history` showed all three questions and no answers. The next turn finished normally.
+
+The question stays because it was already asked. The unfinished answer stays on screen only, so the model can try again without treating a fragment as a complete reply. If you ask "can you finish that?", the model has no way to know where it stopped.
+
+Ctrl+C while typing discards the line. Anything typed while the model answers is ignored.
 
 ## What I learned
 
-*To fill in.*
+One cancellation source per turn is enough. Ctrl+C stops the answer. When the answer finishes on its own, the same source stops the input watcher. Waiting for the watcher in `finally` gives the next prompt sole access to the keyboard.
+
+Checking the token after the stream ends lets both ways of stopping skip the history update and the metrics.
 
 ## Next
 

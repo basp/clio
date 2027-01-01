@@ -53,11 +53,23 @@ static void HandleIOError(Exception ex)
     Terminal.WriteLine("The answer is most likely incomplete.");
 }
 
-static void HandleOperationCancelled(Exception ex)
+static async Task WatchForCtrlCAsync(CancellationTokenSource turn)
 {
-    Terminal.WriteLine();
-    Terminal.WriteLine();
-    Terminal.WriteMarkupLine($"The Ollama client was cancelled before the model could respond: [bold]{ex.Message}[/]");
+    try
+    {
+        await foreach (var input in Terminal.ReadEventsAsync(turn.Token))
+        {
+            if (input is TerminalSignalEvent)
+            {
+                turn.Cancel();
+                return;
+            }
+        }
+    }
+    catch (OperationCanceledException) when (turn.IsCancellationRequested)
+    {
+        // The answer finished while we were waiting for input.
+    }
 }
 
 static void WriteMetrics(
@@ -145,13 +157,25 @@ static async Task<int> LoopAsync(
 
             WriteHistory(messages);
 
-            // Just for testing.
-            var cts = new CancellationTokenSource(TimeSpan.FromSeconds(100));
-            var turnResult = await OneTurnAsync(
-                chatClient,
-                messages,
-                chatOptions, 
-                cts.Token);
+            using var turn = new CancellationTokenSource();
+            var watcher = WatchForCtrlCAsync(turn);
+            TurnResult turnResult;
+            try
+            {
+                turnResult = await OneTurnAsync(chatClient, messages, chatOptions, turn.Token);
+            }
+            catch (OperationCanceledException) when (turn.IsCancellationRequested)
+            {
+                Terminal.WriteLine();
+                Terminal.WriteMarkupLine("[bold]Answer stopped.[/]");
+                continue;
+            }
+            finally
+            {
+                // Give the input queue back to ReadLineAsync.
+                turn.Cancel();
+                await watcher;
+            }
             
             messages.AddRange(turnResult.ChatResponse.Messages);
             
@@ -178,9 +202,9 @@ static async Task<int> LoopAsync(
         {
             HandleIOError(ex);
         }
-        catch (OperationCanceledException ex)
+        catch (OperationCanceledException)
         {
-            HandleOperationCancelled(ex);
+            Terminal.WriteLine();
         }
     }
 
@@ -249,6 +273,9 @@ static async Task<TurnResult> OneTurnAsync(
             
         updates.Add(update);
     }
+
+    // OllamaSharp can end a cancelled stream without throwing.
+    cancellationToken.ThrowIfCancellationRequested();
         
     Terminal.WriteLine();
     Terminal.WriteLine("---");
