@@ -376,7 +376,7 @@ Below is a some recorded metrics of a somewhat long conversation. This is with a
 Looking at the numbers above there's a few things:
 
 * As expected the number of input tokens is growing but not by as much as I initially expected.
-* It's also interesting to see how the delta between input size tends to stabilize (and even shrink) around turn 7. Maybe this is due to caching?
+* It's also interesting to see how the delta between input size tends to stabilize (and even shrink) around turn 7. ~~Maybe this is due to caching?~~ This is due to *old thinking* which Ollama leaves out of the next prompt (investigate this further later).
 * There are a few time anomalies due to cold starts. I was taking too long to write down notes and timings so the model got unloaded while the conversation was going on. I added a note column to mark these.
 * Time to first update and time to first text seem to be stable. Numbers vary but not significantly enough to draw any meaningful conclusions. I guess we can say that the number of input tokens does not really affect these.
 
