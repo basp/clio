@@ -12,7 +12,34 @@ Step 5 showed why: smollm2 started a song about birds, never stopped singing, an
 
 You stop an answer halfway and then ask "can you finish that?" What will the model do, and what does that depend on?
 
-*To fill in.*
+### Instinct
+> Written down before doing any step 6 work.
+
+When an answer stops halfway we either end up with an exception or an incomplete enumeration. The answer will most likely be incomplete and, we should not add it to our conversation history. I suspect our initial prompt for the failed turn **will** be in the history. So a failed session would look like this:
+```
+> Give me a chapter about a duck.
+Thinking Process:
+
+1.  **Analyze the Request:**
+2.  **Check for Incomplete Answer:**
+3.  **Handle Incomplete Answer:**
+4.  **Continue Conversation:**
+(... snipped ...)
+```
+Then either we get an exception or just halted output, we end up with half an answer. This answer should not be added to the history, it clearly failed so the last proper reference point is the user's last prompt. Let's assume it failed and we ask again:
+```
+> Give me a chapter about a duck.
+...(timed out/cancelled response, snipped)...
+> Try again please.
+```
+
+What the model should see:
+* `> Give me a chapter about a duck.`
+* `> Try again please.`
+
+It should **not** se its own failed response.
+
+Considering this I expect the model to act on the history that we provide it. We are in control of this history and any failed, canceled or otherwise erroneous response should not be part of it.
 
 ## The new idea: cancelling is a request
 
@@ -21,7 +48,7 @@ Nothing in .NET forces a running operation to stop. Instead, you ask it to:
 - A `CancellationTokenSource` is the button. Calling `Cancel()` presses it.
 - Its `Token` is passed along to the work, which checks it and stops by itself.
 
-`OneTurnAsync` already accepts a token and passes it on. Until now it was `CancellationToken.None`, a button nobody can press.
+`OneTurnAsync` already accepts a token and passes it on. Until now, it was `CancellationToken.None`, a button nobody can press.
 
 **A button works once.** After it has been pressed it stays pressed, so every turn needs a new one.
 
@@ -30,7 +57,7 @@ Nothing in .NET forces a running operation to stop. Instead, you ask it to:
 The terminal library does not end the program on Ctrl+C. It puts an event in a queue, and somebody has to read that queue.
 
 - **While you type,** `ReadLineAsync` reads the queue, sees Ctrl+C and throws `OperationCanceledException`.
-- **While the model answers,** nobody reads the queue. The event waits until the next `ReadLineAsync`, which is then cancelled straight away.
+- **While the model answers,** nobody reads the queue. The event waits until the next `ReadLineAsync`, which is then canceled straight away.
 
 So during an answer, two things have to happen at the same time: reading the answer, and watching the queue.
 
@@ -38,10 +65,10 @@ So during an answer, two things have to happen at the same time: reading the ans
 
 1. Create a new `CancellationTokenSource` for every turn, and pass its token to `OneTurnAsync`.
 2. During a turn, also read `Terminal.ReadEventsAsync`. Cancel the turn when a `TerminalSignalEvent` arrives.
-3. Stop watching as soon as the turn ends, and wait until it has really stopped. Otherwise the watcher and the next `ReadLineAsync` both read the queue, and your typing gets lost between them.
+3. Stop watching as soon as the turn ends, and wait until it has really stopped. Otherwise, the watcher and the next `ReadLineAsync` both read the queue, and your typing gets lost between them.
 4. Decide what to keep of a stopped answer. See below.
 5. Show clearly that an answer was stopped.
-6. Give Ctrl+C its own behaviour at the prompt. The message about the Ollama client is not true there.
+6. Give Ctrl+C its own behavior at the prompt. The message about the Ollama client is not true there.
 7. Update the status in the README.
 
 ## A trap: a stopped answer may look like a finished one

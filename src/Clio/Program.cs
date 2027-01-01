@@ -128,13 +128,7 @@ static async Task<int> LoopAsync(
         
             prompt = prompt.Trim();
             
-            if (prompt is "/exit")
-            {
-                // Exit normally.
-                break;
-            }
-
-            if (prompt is "/quit")
+            if (prompt is "/exit" or "/quit")
             {
                 // Exit normally.
                 break;
@@ -149,11 +143,15 @@ static async Task<int> LoopAsync(
             var user = new ChatMessage(ChatRole.User, prompt);
             messages.Add(user);
 
+            WriteHistory(messages);
+
+            // Just for testing.
+            var cts = new CancellationTokenSource(TimeSpan.FromSeconds(100));
             var turnResult = await OneTurnAsync(
                 chatClient,
                 messages,
                 chatOptions, 
-                cancellationToken);
+                cts.Token);
             
             messages.AddRange(turnResult.ChatResponse.Messages);
             
