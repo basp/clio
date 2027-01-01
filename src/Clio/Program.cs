@@ -6,7 +6,7 @@ using XenoAtom.Terminal;
 
 const int DefaultTimeoutSeconds = 100;
 const string UriString = "http://127.0.0.1:11434";
-const string model = Models.Clio;
+const string model = Models.Smoll;
 
 using var http = new HttpClient();
 http.BaseAddress = new Uri(UriString);
@@ -35,7 +35,7 @@ static void HandleUnexpectedAnswer(Exception ex)
          """);
 }
 
-static void HandleTaskCancelled(Exception ex)
+static void HandleTimeout(Exception ex)
 {
     Terminal.WriteLine(
         $"The Ollama client timed out before the model could respond: {ex.Message}");
@@ -146,15 +146,14 @@ static async Task<int> LoopAsync(
                 continue;
             }
         
-            var stopwatch = Stopwatch.StartNew();
-        
             var user = new ChatMessage(ChatRole.User, prompt);
             messages.Add(user);
 
             var turnResult = await OneTurnAsync(
                 chatClient,
                 messages,
-                chatOptions, stopwatch, cancellationToken);
+                chatOptions, 
+                cancellationToken);
             
             messages.AddRange(turnResult.ChatResponse.Messages);
             
@@ -175,7 +174,7 @@ static async Task<int> LoopAsync(
         }
         catch (TaskCanceledException ex) when (ex.InnerException is TimeoutException)
         {
-            HandleTaskCancelled(ex);
+            HandleTimeout(ex);
         }
         catch (IOException ex)
         {
@@ -202,9 +201,10 @@ static async Task<TurnResult> OneTurnAsync(
     IChatClient chatClient,
     IList<ChatMessage> history,
     ChatOptions chatOptions,
-    Stopwatch stopwatch,
     CancellationToken cancellationToken)
 {
+    var stopwatch = Stopwatch.StartNew();
+        
     var isFirstUpdate = true;
     var isFirstTextUpdate = true;
     TimeSpan? timeToFirstUpdate = null;
@@ -270,6 +270,7 @@ internal static class Models
     public const string Smoll = "smollm2:135m";
     public const string Qwen = "qwen3.5:4b";
     public const string Clio = "clio";
+    public const string Xianna = "xianna";
 }
 
 internal sealed record TurnResult(
