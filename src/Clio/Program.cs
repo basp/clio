@@ -3,6 +3,8 @@ using Humanizer;
 using Microsoft.Extensions.AI;
 using OllamaSharp;
 using XenoAtom.Terminal;
+using XenoAtom.Terminal.UI;
+using XenoAtom.Terminal.UI.Controls;
 
 const int DefaultTimeoutSeconds = 100;
 const string UriString = "http://127.0.0.1:11434";
@@ -14,9 +16,9 @@ http.BaseAddress = new Uri(UriString);
 // Use default, change for testing.
 http.Timeout = TimeSpan.FromSeconds(DefaultTimeoutSeconds); 
 
-using IChatClient chatClient = new OllamaApiClient(http, model);
+using var ollama = new OllamaApiClient(http, model);
 
-return await LoopAsync(chatClient, CancellationToken.None);
+return await LoopAsync(ollama, ollama, CancellationToken.None);
 
 static void HandleConnectionFailure(Exception ex)
 {
@@ -106,7 +108,100 @@ static void WriteMetrics(
     Terminal.WriteMarkupLine($"Duration      : [bold]{durationString}[/]");
 }
 
+static async Task HandleListModelsAsync(
+    IOllamaApiClient ollama,
+    CancellationToken cancellationToken)
+{
+    var models = await ollama
+        .ListLocalModelsAsync(cancellationToken);
+
+    var table = new Table(["Model", "Size"]);
+    foreach (var m in models)
+    {
+        var model = m.ModelName ?? "<unknown>";
+        var size = m.Size.Bytes().Humanize();
+        table.AddRow(model, size);
+    }
+    
+    Terminal.Write(table);
+}
+
+static bool TryParseRawCommand(string command, out RawCommand rawCommand)
+{
+    rawCommand = default;
+
+    if (string.IsNullOrWhiteSpace(command))
+    {
+        return false;
+    }
+
+    if (!command.StartsWith('/'))
+    {
+        return false;
+    }
+
+    var args = command
+        .Trim('/')
+        .Split(' ')
+        .Select(x => x.Trim())
+        .ToArray();
+
+    rawCommand = new RawCommand(args[0], args[1..]);
+    
+    return true;
+}
+
+static bool TryParseCommand(string input, out Command command)
+{
+    command = default;
+    
+    if (!TryParseRawCommand(input, out var rawCommand))
+    {
+        return false;
+    }
+    
+    command = (rawCommand.CommandName, rawCommand.Args) switch
+    {
+        var (commandName, _) when (string.IsNullOrWhiteSpace(commandName)) =>
+            new EmptyCommand(),
+        ("exit", _) => new ExitCommand(),
+        ("history", _) => new HistoryCommand(),
+        ("model", [var modelName]) =>
+            new SetModelCommand(modelName),
+        ("model", []) =>
+            new ShowModelsCommand(),
+        var (commandName, _) => new UnknownCommand(commandName),
+    };
+
+    return true;
+}
+
+static async Task HandleSetModelAsync(
+    IOllamaApiClient ollama,
+    string modelName,
+    ChatOptions chatOptions,
+    CancellationToken cancellationToken)
+{
+    var models = await ollama
+        .ListLocalModelsAsync(cancellationToken);
+
+    var needle = models
+        .Select(x => x.ModelName)
+        .FirstOrDefault(x => x == modelName);
+
+    if (needle is null)
+    {
+        Terminal.WriteMarkupLine($"Model [bold]{modelName}[/] not found.");
+        Terminal.WriteLine($"Make sure the model is available with `ollama run {modelName}`.");
+        return;
+    }
+    
+    chatOptions.ModelId = modelName;
+    Terminal.WriteMarkupLine($"Model set to [bold]{modelName}[/].");
+}
+
 static async Task<int> LoopAsync(
+    IOllamaApiClient ollama,
     IChatClient chatClient,
     CancellationToken cancellationToken)
 {
@@ -123,7 +218,7 @@ static async Task<int> LoopAsync(
     
     var messages = new List<ChatMessage>();
     
-    while (true)
+    loop: while (true)
     {
         try
         {
@@ -144,20 +239,32 @@ static async Task<int> LoopAsync(
         
             prompt = prompt.Trim();
             
-            if (prompt is "/exit" or "/quit")
+            if (TryParseCommand(prompt, out var cmd))
             {
-                // Exit normally.
-                break;
+                switch (cmd)
+                {
+                    case ExitCommand:
+                        break loop;
+                    case HistoryCommand:
+                        WriteHistory(messages);
+                        continue loop;
+                    case ShowModelsCommand:
+                        await HandleListModelsAsync(ollama, cancellationToken);
+                        continue loop;
+                    case SetModelCommand(var modelId):
+                        await HandleSetModelAsync(ollama, modelId, chatOptions, cancellationToken);
+                        continue loop;
+                    case ShowContextCommand:
+                        continue loop;
+                    case UnknownCommand(var commandName):
+                        Terminal.WriteMarkupLine($"Unknown command [bold]{commandName}[/].");
+                        continue loop;
+                    case EmptyCommand:
+                        continue loop;
+                }
             }
-
-            if (prompt is "/history")
-            {
-                WriteHistory(messages);
-                continue;
-            }
-        
+            
             var user = new ChatMessage(ChatRole.User, prompt);
-            // messages.Add(user);
 
             using var turn = new CancellationTokenSource();
             var watcher = WatchForCtrlCAsync(turn);
@@ -313,3 +420,33 @@ internal sealed record TurnResult(
     TimeSpan? TimeToFirstText,
     ChatResponse ChatResponse,
     TimeSpan Duration);
+
+internal record struct RawCommand(
+    string CommandName,
+    string[] Args);
+
+internal record struct UnknownCommand(string CommandName);
+
+internal record struct ExitCommand();
+
+internal record struct EmptyCommand();
+
+internal record struct HistoryCommand();
+
+internal record struct ShowModelsCommand();
+
+internal record struct SetModelCommand(string ModelName);
+
+internal record struct ShowContextCommand();
+
+internal record struct SetContextCommand(string Context);
+
+internal union Command(
+    UnknownCommand,
+    EmptyCommand,
+    ExitCommand,
+    HistoryCommand,
+    SetModelCommand,
+    ShowModelsCommand,
+    SetContextCommand,
+    ShowContextCommand);
