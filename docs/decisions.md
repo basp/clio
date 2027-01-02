@@ -107,7 +107,7 @@ Removing old thinking (step 8) also changes earlier text. Measure what that cost
 
 ## 9. The history only hold complete turns
 
-*2026-0102, decided*
+*2026-01-02, decided*
 
 A question and its answer are added together, and only when the answer is complete. If a turn is stopped or fails, neither is kept. Loose questions confused the model, and a partial answer can keep causing wrong answers, as Joey the duck found out.
 
