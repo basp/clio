@@ -6,7 +6,7 @@ using XenoAtom.Terminal;
 
 const int DefaultTimeoutSeconds = 100;
 const string UriString = "http://127.0.0.1:11434";
-const string model = Models.Xianna;
+const string model = Models.Qwen;
 
 using var http = new HttpClient();
 http.BaseAddress = new Uri(UriString);
@@ -202,6 +202,8 @@ static async Task<int> LoopAsync(
         }
         catch (OperationCanceledException)
         {
+            // We hit this clause when Ctrl+C is pressed at the prompt (i.e.
+            // no answer is streaming).
             Terminal.Write("\r");
             Terminal.Clear(TerminalClearKind.Line);
         }
@@ -210,7 +212,6 @@ static async Task<int> LoopAsync(
     return 0;
 }
 
-// Useful for debugging, sometimes.
 static void WriteHistory(IEnumerable<ChatMessage> history)
 {
     foreach (var message in history)
@@ -258,9 +259,8 @@ static async Task<TurnResult> OneTurnAsync(
                 Terminal.WriteLine("---");
             }
         }
-        
-        Terminal.Write(update.Text);
-
+         
+        Terminal.Write(update.Text);  
             
         var reasoning = update
             .Contents
@@ -274,7 +274,8 @@ static async Task<TurnResult> OneTurnAsync(
         updates.Add(update);
     }
 
-    // OllamaSharp can end a cancelled stream without throwing.
+    // Throw, so the loop knows to continue (otherwise it will
+    // proceed printing metrics).
     cancellationToken.ThrowIfCancellationRequested();
         
     Terminal.WriteLine();
