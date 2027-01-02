@@ -104,3 +104,13 @@ Ollama can skip the part of a prompt it has already read, but only while the beg
 Removing old thinking (step 8) also changes earlier text. Measure what that costs before choosing how to do it.
 
 **Reconsider when:** the numbers shown from step 8 onwards tell a different story.
+
+## 9. The history only hold complete turns
+
+*2026-0102, decided*
+
+A question and its answer are added together, and only when the answer is complete. If a turn is stopped or fails, neither is kept. Loose questions confused the model, and a partial answer can keep causing wrong answers, as Joey the duck found out.
+
+The cost is that "try again" and "finish that" do not work. Press up to ask again.
+
+**Reconsider when:** tools can change files (step 15). A stopped turn may then have changed something the model should know about.

@@ -23,6 +23,7 @@ static void HandleConnectionFailure(Exception ex)
     Terminal.WriteLine($"Error connecting to Ollama: {ex.Message}");
     Terminal.WriteMarkupLine(
         $"Please make sure Ollama is running and accessible at [bold]{UriString}[/]");
+    Terminal.WriteMarkupLine("This turn is [bold]not[/] remembered.");
 }
 
 static void HandleUnexpectedAnswer(Exception ex)
@@ -33,6 +34,7 @@ static void HandleUnexpectedAnswer(Exception ex)
          Something answered at this address, but it returned an error. 
          Please validate that Ollama is running at [bold]{UriString}[/] and ensure that the model [bold]{model}[/] is available.
          """);
+    Terminal.WriteMarkupLine("This turn is [bold]not[/] remembered.");
 }
 
 static void HandleTimeout(Exception ex)
@@ -41,6 +43,7 @@ static void HandleTimeout(Exception ex)
         $"The Ollama client timed out before the model could respond: {ex.Message}");
     Terminal.WriteLine(
         "Consider increasing the timeout, editing your prompt, or using a different model.");
+    Terminal.WriteMarkupLine("This turn is [bold]not[/] remembered.");
 }
 
 static void HandleIOError(Exception ex)
@@ -51,6 +54,7 @@ static void HandleIOError(Exception ex)
     Terminal.WriteLine();
     Terminal.WriteMarkupLine($"The Ollama client encountered an IO error while communicating with the model: [bold]{ex.Message}[/]");
     Terminal.WriteLine("The answer is most likely incomplete.");
+    Terminal.WriteMarkupLine("This turn is [bold]not[/] remembered.");
 }
 
 static async Task WatchForCtrlCAsync(CancellationTokenSource turn)
@@ -153,20 +157,24 @@ static async Task<int> LoopAsync(
             }
         
             var user = new ChatMessage(ChatRole.User, prompt);
-            messages.Add(user);
+            // messages.Add(user);
 
             using var turn = new CancellationTokenSource();
             var watcher = WatchForCtrlCAsync(turn);
             TurnResult turnResult;
             try
             {
-                turnResult = await OneTurnAsync(chatClient, messages, chatOptions, turn.Token);
+                turnResult = await OneTurnAsync(
+                    chatClient, 
+                    [.. messages, user], 
+                    chatOptions, 
+                    turn.Token);
             }
             catch (OperationCanceledException) when (turn.IsCancellationRequested)
             {
-                messages.Remove(user);
                 Terminal.WriteLine();
-                Terminal.WriteMarkupLine("[bold]Answer stopped.[/]");
+                Terminal.WriteMarkupLine(
+                    "[bold]Answer stopped.[/] This turn is [bold]not[/] remembered.");
                 continue;
             }
             finally
@@ -175,7 +183,8 @@ static async Task<int> LoopAsync(
                 turn.Cancel();
                 await watcher;
             }
-            
+
+            messages.Add(user);
             messages.AddRange(turnResult.ChatResponse.Messages);
             
             Terminal.WriteLine();

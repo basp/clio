@@ -106,10 +106,10 @@ Also decide what happens when only thinking had arrived. An assistant message wi
 - [x] Ctrl+C stops an answer, and the next prompt works normally
 - [x] Stopping works before the first update, during thinking and during the answer
 - [x] It is clear on the screen that the answer was stopped
-- [ ] You have decided what stays in the history, and written down why
+- [x] You have decided what stays in the history, and written down why
 - [x] Ctrl+C at the prompt does something sensible
 - [x] The build gives no warnings
-- [ ] The code and this entry are committed
+- [x] The code and this entry are committed
 
 ## What happened
 ### A `smoll` song

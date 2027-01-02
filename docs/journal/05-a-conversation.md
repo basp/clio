@@ -66,7 +66,7 @@ This list is what makes Clio more than a way to ask questions. Everything a harn
 - What happens to the input token count with every turn? Decision 8 is about what that costs.
 
 ### Answers
-* If an answer fails and the question is already in the list the question should remain there - it has already been asked. To continue we should ask the model to "try again" or something similar; not pose the same question again.
+* If an answer fails and the question is already in the list the question should remain there - it has already been asked. To continue we should ask the model to "try again" or something similar; not pose the same question again. **Update 2026-02-01:** I have changed my mind, on a failed or cancelled turn, no messages will be preserved in the history. See also `decisions.md` (`#9`).
 * The prompt **will** grow. How much it will grow depends on what you're doing though. Under normal circumstances, assuming similarly sized turns, it grows linearly. The cumulative amount of input submitted grows quadratically. Prompt caching can substantially reduce how much of that input needs to be processed again.
 
 ## Try to break it
