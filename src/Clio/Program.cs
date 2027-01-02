@@ -1,7 +1,9 @@
 ﻿using System.Diagnostics;
+using System.Text.RegularExpressions;
 using Humanizer;
 using Microsoft.Extensions.AI;
 using OllamaSharp;
+using OllamaSharp.Models;
 using XenoAtom.Terminal;
 using XenoAtom.Terminal.UI;
 using XenoAtom.Terminal.UI.Controls;
@@ -9,6 +11,7 @@ using XenoAtom.Terminal.UI.Controls;
 const int DefaultTimeoutSeconds = 100;
 const string UriString = "http://127.0.0.1:11434";
 const string model = Models.Qwen;
+const string contextSizeKey = "num_ctx";
 
 using var http = new HttpClient();
 http.BaseAddress = new Uri(UriString);
@@ -170,6 +173,16 @@ static bool TryParseCommand(string input, out Command command)
             new SetModelCommand(modelName),
         ("model", []) =>
             new ShowModelsCommand(),
+        ("context", [var contextSize]) =>
+            new SetContextCommand(contextSize),
+        ("context", []) =>
+            new ShowContextCommand(),
+        ("system", []) =>
+            new ShowSystemPromptCommand(),
+        ("system", var args) when (args.Length > 0) =>
+            new SetSystemPromptCommand(string.Join(' ', args)),
+        ("show-parameters", _) =>
+            new ShowParametersCommand(),
         var (commandName, _) => new UnknownCommand(commandName),
     };
 
@@ -200,6 +213,140 @@ static async Task HandleSetModelAsync(
     Terminal.WriteMarkupLine($"Model set to [bold]{modelName}[/].");
 }
 
+static async Task HandleShowContextCommand(
+    IOllamaApiClient ollama,
+    ChatOptions chatOptions,
+    CancellationToken cancellationToken)
+{
+    if (chatOptions.AdditionalProperties is not null)
+    {
+        if (chatOptions
+                .AdditionalProperties
+                .TryGetValue(contextSizeKey, out var contextSize))
+        {
+            Terminal.WriteMarkupLine(
+                $"Context size is [bold]{contextSize}[/] ([cyan]chat properties[/]).");
+            return;
+        }
+    }
+
+    var showModelRequest = new ShowModelRequest
+    {
+        Model = chatOptions.ModelId,
+    };
+    
+    var showModelResponse = await ollama
+        .ShowModelAsync(showModelRequest, cancellationToken);
+    
+    var parameters = showModelResponse.Parameters;
+    if (!string.IsNullOrWhiteSpace(parameters))
+    {
+        var match = Regex.Match(
+            parameters, 
+            @"^\s*num_ctx\s+(\d+)", 
+            RegexOptions.Multiline);
+
+        if (match.Success && int.TryParse(match.Groups[1].ValueSpan, out var numCtx))
+        {
+            // Console.WriteLine(numCtx); // 2048
+            Terminal.WriteMarkupLine(
+                $"Context size is [bold]{numCtx}[/] ([cyan]model parameters[/]).");
+            return;
+        }
+    }
+
+    var envContextLength = Environment
+        .GetEnvironmentVariable("OLLAMA_CONTEXT_LENGTH");
+    if (!string.IsNullOrWhiteSpace(envContextLength))
+    {
+        Terminal.WriteMarkupLine(
+            $"Context size is [bold]{envContextLength}[/] ([cyan]environment variable[/]).");
+        return;     
+    }
+
+    Terminal.WriteLine("Unable to determine context size.");
+    Terminal.WriteLine(
+        "Ollama will use the settings as configured in it's GUI (settings) or pick a value based on VRAM (automatic).");
+}
+
+static void HandleSetContextCommand(
+    ChatOptions options,
+    string value)
+{
+    if(!int.TryParse(value, out var numCtx) || numCtx <= 0)
+    {
+        options.AddOllamaOption(OllamaOption.NumCtx, null);
+        Terminal.WriteLine("Request context size cleared.");
+        return;
+    }
+
+    options.AddOllamaOption(OllamaOption.NumCtx, numCtx);
+    Terminal.WriteMarkupLine($"Request context size set to [bold]{numCtx}[/].");
+}
+
+static async Task HandleShowParametersCommand(
+    IOllamaApiClient ollama,
+    ChatOptions chatOptions,
+    CancellationToken cancellationToken)
+{
+    var showModelRequest = new ShowModelRequest
+    {
+        Model = chatOptions.ModelId,
+    };
+    
+    var showModelResponse = await ollama.ShowModelAsync(
+        showModelRequest, 
+        cancellationToken);
+    
+    Terminal.WriteLine(showModelResponse.Parameters);
+}
+
+static async Task HandleShowSystemPromptCommand(
+    IOllamaApiClient ollama,
+    ChatOptions chatOptions,
+    CancellationToken cancellationToken)
+{
+    if (chatOptions.Instructions?.Length > 0)
+    {
+        var prompt = string.Join("\n", chatOptions.Instructions);
+        Terminal.WriteLine(prompt);
+        Terminal.WriteMarkupLine("System prompt from [cyan]instructions[/].");
+        return;
+    }
+    
+    var showModelRequest = new ShowModelRequest
+    {
+        Model = chatOptions.ModelId,
+    };
+
+    var showModelResponse = await ollama.ShowModelAsync(
+        showModelRequest, 
+        cancellationToken);
+
+    if (!string.IsNullOrEmpty(showModelResponse.System))
+    {
+        Terminal.WriteLine(showModelResponse.System);
+        Terminal.WriteMarkupLine("System prompt from [cyan]model file[/].");
+        return;
+    }
+
+    Terminal.WriteLine("No system prompt found.");
+}
+
+static void HandleSetSystemPromptCommand(
+    ChatOptions chatOptions,
+    string value)
+{
+    if (string.IsNullOrWhiteSpace(value))
+    {
+        chatOptions.Instructions = null;
+        Terminal.WriteLine("Request system prompt cleared.");
+        return;
+    }
+    
+    chatOptions.Instructions = value;
+}
+
 static async Task<int> LoopAsync(
     IOllamaApiClient ollama,
     IChatClient chatClient,
@@ -218,7 +365,7 @@ static async Task<int> LoopAsync(
     
     var messages = new List<ChatMessage>();
     
-    loop: while (true)
+    top: while (true)
     {
         try
         {
@@ -244,23 +391,56 @@ static async Task<int> LoopAsync(
                 switch (cmd)
                 {
                     case ExitCommand:
-                        break loop;
+                        break top;
                     case HistoryCommand:
                         WriteHistory(messages);
-                        continue loop;
+                        continue top;
                     case ShowModelsCommand:
-                        await HandleListModelsAsync(ollama, cancellationToken);
-                        continue loop;
+                        await HandleListModelsAsync(
+                            ollama, 
+                            cancellationToken);
+                        continue top;
                     case SetModelCommand(var modelId):
-                        await HandleSetModelAsync(ollama, modelId, chatOptions, cancellationToken);
-                        continue loop;
+                        await HandleSetModelAsync(
+                            ollama, 
+                            modelId, 
+                            chatOptions, 
+                            cancellationToken);
+                        continue top;
                     case ShowContextCommand:
-                        continue loop;
+                        await HandleShowContextCommand(
+                            ollama, 
+                            chatOptions, 
+                            cancellationToken);
+                        continue top;
+                    case SetContextCommand(var numCtx):
+                        HandleSetContextCommand(
+                            chatOptions, 
+                            numCtx);
+                        continue top;
                     case UnknownCommand(var commandName):
-                        Terminal.WriteMarkupLine($"Unknown command [bold]{commandName}[/].");
-                        continue loop;
+                        Terminal.WriteMarkupLine(
+                            $"Unknown command [bold]{commandName}[/].");
+                        continue top;
+                    case ShowSystemPromptCommand:
+                        await HandleShowSystemPromptCommand(
+                            ollama, 
+                            chatOptions, 
+                            cancellationToken);
+                        continue;
+                    case SetSystemPromptCommand(var value):
+                        HandleSetSystemPromptCommand(
+                            chatOptions, 
+                            value);
+                        continue top;
+                    case ShowParametersCommand:
+                        await HandleShowParametersCommand(
+                            ollama, 
+                            chatOptions, 
+                            cancellationToken);
+                        continue top;
                     case EmptyCommand:
-                        continue loop;
+                        continue top;
                 }
             }
             
@@ -441,6 +621,12 @@ internal record struct ShowContextCommand();
 
 internal record struct SetContextCommand(string Context);
 
+internal record struct ShowSystemPromptCommand();
+
+internal record struct SetSystemPromptCommand(string Prompt);
+
+internal record struct ShowParametersCommand();
+
 internal union Command(
     UnknownCommand,
     EmptyCommand,
@@ -449,4 +635,7 @@ internal union Command(
     SetModelCommand,
     ShowModelsCommand,
     SetContextCommand,
-    ShowContextCommand);
+    ShowContextCommand,
+    SetSystemPromptCommand,
+    ShowSystemPromptCommand,
+    ShowParametersCommand);

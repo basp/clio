@@ -67,17 +67,18 @@ Settings last as long as the program runs. Saving them comes later, if you miss 
 
 ## Done when
 
-- [ ] You can change all three without rebuilding
-- [ ] You can set the context size and system prompt back to "not set"
-- [ ] A custom model keeps its own settings if you change nothing
-- [ ] Wrong input gives a clear message and changes nothing
+- [x] You can change all three without rebuilding
+- [x] You can set the context size and system prompt back to "not set"
+- [x] A custom model keeps its own settings if you change nothing
+- [x] Wrong input gives a clear message and changes nothing
 - [ ] You have chosen a context size for the desktop, based on measurements
-- [ ] The build gives no warnings
+- [x] The build gives no warnings
 - [ ] The code and this entry are committed
 
 ## What happened
 I spend a little bit of time refactoring and cleaning up the code around command handling. It was cool to use some new C# features such as labeled `break` and `continue` statements and I definitely enjoyed trying to use the new discriminated unions to represent commands. I added some parsing methods to turn prompts into strongly typed commands.
 
+### Building and testing `model` commands
 After finishing the `/model` commands (list models, set model) I tried testing it switching between `smollm2:135m` and `qwen3.5:4b`. This was... very interesting and I think the findings are inline with my initial instincts as predicted at the start of this journal.
 
 > Before starting this test I did a few canceled requests with Qwen. So I suspect both her and Smoll were loaded when we do the first switch further down below.
@@ -247,9 +248,191 @@ Duration      : 56 seconds, 223 milliseconds
 
 I think at this point we can at least conclude that Qwen is pretty capable of responding, even if given a chat history that might be contaminated. I think another conclusion we can draw is that it is probably folly to think that `smollm2:135m` can last more than a few turns before going insane.
 
-## What I learned
+### Building and testing `context` commands
+While setting the conquest per request is easy enough, obtain an accurate value for which value is used at runtime turns out to be more complicated than I hoped for. `Microsoft.Entensions.AI` has no dedicated API. We have to resort to using `ChatOptions.AdditionalProperties`. To be honest, the `OllamaSharp` interface is arguably worse.
 
-*To fill in.*
+I'm currently trying to get the value that is baked into the model file. My first instinct was to go for the `ShowModelAsync` API since I remember seeing that value in there when using `ollama show <modelname>`. If I thought using `AdditionalProperties` was not too ergonomic, this gave me a somewhat rude awakening. Using the `IOllamaApiInterface`:
+```
+var info = await ollama.ShowModelAsync("qwen3.5:4b");
+var modelfileParams = info.Parameters;
+```
+This doesn't sound unreasonable, but then we find out that the `Parameters` property is a `string?` of all things. Of course its nullable too. Great. I suddenly find myself longing for `AdditionalProperties`.
+
+Anyway, plowing on. I have no clue how this string is formatted. My instinct tells me it's probably based on whitespace or (if lucky) some kind of actual separators. I'm too lazy to investigate this on the web, so I just implement a new command `/show-parameters` which shows me exactly what this string contains.
+
+Finally, the great reveal:
+```
+> /show-parameters
+presence_penalty               1.5
+temperature                    1
+top_k                          20
+top_p                          0.95
+```
+I must admit, the output is a bit unexpected and I'm impressed by how well formatted it is. I see all the usual suspects in there, nothing out of the ordinary. The `num_ctx` value is missing but that is to be expected: that parameter wasn't explicitly specified for this model's modelfile.
+
+I quickly edit my custom `clio` modelfile with an obviously small value:
+```
+PARAMETER num_ctx 2048
+```
+
+After baking the modelfile I try again:
+```
+> /show-parameters
+presence_penalty               1.5
+temperature                    1
+top_k                          20
+top_p                          0.95
+```
+For a moment I'm thrown aback. I was expecting to see `num_ctx` in there. Then I realize I'm not talking to the right model. I switch and try again:
+```
+> /model clio:latest
+Model set to clio:latest.
+> /show-parameters
+draft_num_predict              3
+num_ctx                        2048
+temperature                    0.8
+top_k                          64
+top_p                          0.9
+```
+There it is! It's certainly not ideal to work with a string but this gives me hope. I figure a simple Regex might do the trick. However, I am ashamed to report I was a bit lazy here. I took the output from the console (the parameter string) and asked Gemini for the easiest way to extract the `num_ctx` value. It comes up with a decent suggestion, it's basically a one line and I used it in the `HandleShowContextCommand` method.
+```
+var match = Regex.Match(
+    parameters, 
+    @"^\s*num_ctx\s+(\d+)", 
+    RegexOptions.Multiline);
+```
+I give it a glimpse and quickly decide I don't want to think about it much more. Let's just try it out.
+
+I start working on the `HandleShowContextCommand` method. Determined to make it pretty solid. No cop-outs, I want to do the best effort I can of retrieving the `num_ctx` value and also show where it is coming from. I start hacking away.
+
+1. I first deal with `AdditionalProperties` and see if I can finagle the value out of there. If so, we use that, if not we continue. This is relatively easy thanks to the `TryGetValue` method. It's still not great that we're using a nested `if`, but I don't want to combine them either, that would be even more unreadable. I accept the ugliness and continue. 
+2. Next is our nemesis, the `Parameters` string. Luckily, Gemini has provided us with a secret weapon so this is now fairly straightforward. We just `TryMatch` and see if we can fish anything useful out of there. Again we have this nested `if` which hurts my soul, but I decide not to worry too much and continue.
+3. Now we get to the environment, this one is refreshingly simple. Just request it and see if it's not `null` or whitespace. 
+4. I realize there's a few sneaky other ways where Ollama can get its `num_ctx` value from: the settings in the app or automatic assignment in the absence of all other possibilities. I briefly consider looking into getting the value that is defined by the slider in the settings UI. However, I don't immediately find an obvious way to get to it and I think the method is already getting a bit ridiculous. I decide to implement a more general message telling the user about the settings UI and the automatic assignment. I think that is good enough for now.
+
+> There might be an additional way where the `num_ctx` value may be coming from, but I didn't dive into this rabbit hole. There's apparently something called a "native architecture maximum" which might be part of the model itself. I'm not sure if we should investigate this further (to be determined). 
+
+Finally, we have a somewhat decent `/context` (show) implementation. It can report from requests, model parameters and environment variable in that order. It has a reasonable fallback (at least I think so). Let's try it out:
+```
+> /context
+Context size is 8192 (environment variable).
+```
+This model has no `num_ctx` baked in as far as I can tell so this seems correct, I 
+have `OLLAMA_CONTEXT_LENGTH` set to 8192, and it is reported here correctly.
+
+I try to set it explicitly for future requests:
+```
+> /context 128
+Request context size set to 128.
+> /context
+Context size is 128 (chat properties).
+```
+
+It reports correctly that the context size is now taken from the chat properties. The new value is correct. Is it applied? Does it do anything? To be honest, I'm not sure. There's only one thing to do, experiment.
+
+From a little bit of initial testing my gut tells me that the `num_ctx` mainly affects how much the model can actually remember of our conversation. Two things I notice at first:
+* Its memory is way shorter, I'm expecting a model like `qwen3.5:4b` or `gemma4:e4b` to remember something that was mentioned two/three turns ago (at least, this has been my experience so far using a limit of 8192).
+* Answers are way snappier. I often see response times up into the 10's of seconds. Using a tiny context window causes a (thinking) model come to a conclusion much faster.
+
+I start a conversation with `clio` (a custom `gemma4:e4b` model). For reference, here are her settings:
+```
+FROM gemma4:e4b
+
+PARAMETER temperature 0.8
+PARAMETER top_p 0.9
+
+SYSTEM """
+... (snipped) ...
+"""
+```
+
+I removed the `num_ctx` parameter that I used for earlier testing. She has a custom system prompt but nothing special. Just to give her a bit more personality. My goal is to see how the context size affects the conversation. We'll perform a reference test first, we are using the environment context size:
+```
+> /context
+Context size is 8192 (environment variable).
+```
+
+I remember to switch to `clio:latest` this time. Last time I spend a minute wondering why I got a very cold answer, but it turned out I forgot to switch models, I was talking to `qwen3.5:4b` instead.
+
+```
+> /model clio:latest
+Model set to clio:latest.
+```
+
+Check the context and history, just to make sure:
+```
+> /context
+Context size is 8192 (environment variable).
+> /history
+>
+```
+
+Context, check, history empty, looks good. First turn, I ask her to remember a word:
+```
+> Hey Clio, I want you to remember this word: "pineapple".
+```
+
+On turn two, I don't mention the word, but I ask her to do something else. My goal is to produce a significant amount of words in the response.
+
+| Turn | First thought | First text | Note | Context |
+|------|---------------------|---------------------|-------|---------|
+| 1    | 13s                | 28s                 | Cold | 8192 |
+| 2 | 572 ms| 13s|  | 8192| 
+| 3 | 599 ms | 15s | | 8192 |
+| 4 | 795 | 10s | | 8192|
+
+At turn 4, I asked her to remember the word "pineapple". She did so perfectly.
+
+Now, if my hunch is correct, we will see much poorer results with a smaller context window. Let's change it to something absolutely ridiculous:
+```
+> /context 32
+Request context size set to 32.
+```
+I proceed talking like normal in turn 5.
+| Turn | First thought | First text | Note | Context |
+|------|---------------------|---------------------|-------|---------|
+| 5    | 14s                | 22s                 | Cold | 32 |
+
+And in turn 6 I ask her to remember another word, "blueberry" this time.
+| Turn | First thought | First text | Note | Context |
+|------|---------------------|---------------------|-------|---------|
+| 6    | 446s                | 9s                 |  | 32 |
+
+I chat for one turn.
+| Turn | First thought | First text | Note | Context |
+|------|---------------------|---------------------|-------|---------|
+| 7    | 397s                | 8s                 |  | 32 |
+
+And I ask her to remember. She utterly fails. Although she manages to weasel her way out with a decent response. It's clear she totally forgot about "blueberry".
+
+Let's turn the context back up. Set and verify:
+```
+> /context 8192
+Request context size set to 8192.
+> /context
+Context size is 8192 (chat properties).
+```
+I tell her to remember two words this time and then proceed to chat with her about unrelated topics. Then, after another 4 turns I ask her to remember the two words. She did perfectly. So I'm feeling quite confident in my hypothesis that `num_ctx` affects the fact **how much** a model can remember of the conversation.
+
+### Building and testing `system` commands
+This was probably the easiest of the bunch. I added a `/system` command that just shows the currently active system prompt (and its source). And we can now set the prompt as well. I just concatenate all the extra arguments and pretend it's a coherent system message. It seems to work well. 
+
+And yes, overriding the system prompt via the `Instructions` property completely changes the personality of the model. I was able to test out various personalities using the `clio:latest` model and just overwriting her prompt. She completely forgot who she was and basically started behaving like a default `gemma4b:e4b` model (inline with the request-based system prompt).
+
+## What I learned
+* I had to investigate a little bit on how to get/set the `num_ctx` value. The `Microsoft.Extensions.AI` has no dedicated API for this. Turns out we can use `ChatOptions.AdditionalProperties` in conjunction with the `AddOllamaOptions`.
+* Setting the model was relatively easy. I'm using the same Ollama client and just passing it along as two different interfaces. We might want dependency injection at some point but for now I think this is a decent compromise.
+* The command handling inside the top level loop was getting a bit out of hand. I considered a few approaches to clean up the command handling but eventually settled on a somewhat light-weight option that utilizes C#'s new discriminated unions. The top level now looks a lot cleaner.
+* As part of this refactoring, I also introduced more command handler methods so the mapping between command and handler is a bit more straightforward. Commands contain the data for the request, handlers are responsible for validation and executing the appropriate actions.
+* Showing the actual context size is not super trivial. There are at least three places where this value can come from, and we need to check all of them in the right order.
+* The `qwen3.5:4b` models are more capable than I initially gave them credit for. She is incredibly effective at spotting anomalies and figuring out a reasonable outcome. It was entertaining but also educational to investigate her internal reasoning. 
+* Played around a bit with `smollm2:360m` and it already seems vastly more capable than its smaller `135m` variant that we have been using so far. I'm not sure if it is similarly hilarious though, needs more investigation!
+* I'm happy to include the origin of the `num_ctx` for the `/context` command. Immediately seeing where that value came from was useful during development of this step and I imagine it will be useful going forward.
+* I got to dig into the internals of `IChatClient` as well as the `IOllamaApiClient` trying to fish up some information that isn't super readily accessible.
+
+## Random
+* I'm glad I implemented the `/show-parameters` command. I might extend/generalize (to show more info) it or implement similar commands in the future to show particular groups of metadata about the model.
+* Sadly no slender leg shenanigans this time around. Hopefully next time!
 
 ## Next
 
