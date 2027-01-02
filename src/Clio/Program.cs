@@ -164,6 +164,7 @@ static async Task<int> LoopAsync(
             }
             catch (OperationCanceledException) when (turn.IsCancellationRequested)
             {
+                messages.Remove(user);
                 Terminal.WriteLine();
                 Terminal.WriteMarkupLine("[bold]Answer stopped.[/]");
                 continue;
@@ -274,8 +275,7 @@ static async Task<TurnResult> OneTurnAsync(
         updates.Add(update);
     }
 
-    // Throw, so the loop knows to continue (otherwise it will
-    // proceed printing metrics).
+    // OllamaSharp can end a canceled stream *without* an exception.
     cancellationToken.ThrowIfCancellationRequested();
         
     Terminal.WriteLine();

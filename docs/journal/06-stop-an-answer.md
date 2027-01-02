@@ -344,13 +344,17 @@ We want to "clean up" properly - especially if the response was canceled but als
 When `turn.Cancel()` is called after a normal answer, the `OperationCanceledException` cancelled exception will be caught inside the `WatchForCtrlCAsync` task where it will be silenced.
 
 ### What if we don't await `watcher`?
-Testing without `await watcher` didn't immediately show any noticeable difference in behavior. However, I suspect we might be leaking memory since we're basically creating multiple `WatchForCtrlCAsync` tasks which might be hanging around in memory.
+Testing without `await watcher` didn't immediately show any noticeable difference in behavior. ~~However, I suspect we might be leaking memory since we're basically creating multiple `WatchForCtrlCAsync` tasks which might be hanging around in memory.~~
 
-I think the reason why leaving these out doesn't immediately break the application, is because all those tasks are waiting on a different cancellation token source. 
+A second test did yield some funky behavior. Turns out that not cancelling or awaiting watchers in the `finally` clause can cause watchers to start stealing input on subsequent turns.
+
+~~I think the reason why leaving these out doesn't immediately break the application, is because all those tasks are waiting on a different cancellation token source.~~ 
 
 ## The history conundrum
 On a functional level, I learned that managing the history is actually a bit more involved than I hoped for. It's not trivial deciding which (parts of) messages to keep in the case of canceled responses. I'm beginning to doubt my initial plans.
 
+### Decision
+We decided that when a turn is canceled, we will keep no messages. This means that the user message will be deleted as and no assistant messages generated during that turn will be remembered. To be reconsidered when tools can change files.
 
 ## Next
 
