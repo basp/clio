@@ -31,13 +31,13 @@ static void HandleConnectionFailure(Exception ex)
     Terminal.WriteMarkupLine("This turn is [bold]not[/] remembered.");
 }
 
-static void HandleUnexpectedAnswer(Exception ex)
+static void HandleUnexpectedAnswer(Exception ex, ChatOptions options)
 {
     Terminal.WriteLine($"Unexpected answer: {ex.Message}");
     Terminal.WriteMarkupLine(
         $"""
          Something answered at this address, but it returned an error. 
-         Please validate that Ollama is running at [bold]{UriString}[/] and ensure that the model [bold]{model}[/] is available.
+         Please validate that Ollama is running at [bold]{UriString}[/] and ensure that the model [bold]{options.ModelId}[/] is available.
          """);
     Terminal.WriteMarkupLine("This turn is [bold]not[/] remembered.");
 }
@@ -145,7 +145,7 @@ static bool TryParseRawCommand(string command, out RawCommand rawCommand)
 
     var args = command
         .Trim('/')
-        .Split(' ')
+        .Split(' ', StringSplitOptions.RemoveEmptyEntries)
         .Select(x => x.Trim())
         .ToArray();
 
@@ -167,7 +167,8 @@ static bool TryParseCommand(string input, out Command command)
     {
         var (commandName, _) when (string.IsNullOrWhiteSpace(commandName)) =>
             new EmptyCommand(),
-        ("exit", _) => new ExitCommand(),
+        ("exit", _) or ("quit", _) => 
+            new ExitCommand(),
         ("history", _) => new HistoryCommand(),
         ("model", [var modelName]) =>
             new SetModelCommand(modelName),
@@ -183,9 +184,10 @@ static bool TryParseCommand(string input, out Command command)
             new SetSystemPromptCommand(string.Join(' ', args)),
         ("show-parameters", _) =>
             new ShowParametersCommand(),
-        var (commandName, _) => new UnknownCommand(commandName),
+        var (commandName, _) => 
+            new UnknownCommand(commandName),
     };
-
+    
     return true;
 }
 
@@ -218,11 +220,22 @@ static async Task HandleShowContextCommand(
     ChatOptions chatOptions,
     CancellationToken cancellationToken)
 {
+    var running = await ollama
+        .ListRunningModelsAsync(cancellationToken);
+    
+    var needle = running.FirstOrDefault(x => x.ModelName == chatOptions.ModelId);
+    if (needle is not null)
+    {
+        Terminal.WriteMarkupLine(
+            $"Context size is [bold]{needle.ContextLength}[/] ([cyan]running model[/]).");
+        return;
+    }
+    
     if (chatOptions.AdditionalProperties is not null)
     {
         if (chatOptions
-                .AdditionalProperties
-                .TryGetValue(contextSizeKey, out var contextSize))
+            .AdditionalProperties
+            .TryGetValue(contextSizeKey, out var contextSize))
         {
             Terminal.WriteMarkupLine(
                 $"Context size is [bold]{contextSize}[/] ([cyan]chat properties[/]).");
@@ -273,10 +286,17 @@ static void HandleSetContextCommand(
     ChatOptions options,
     string value)
 {
-    if(!int.TryParse(value, out var numCtx) || numCtx <= 0)
+    if (value is "default")
     {
         options.AddOllamaOption(OllamaOption.NumCtx, null);
         Terminal.WriteLine("Request context size cleared.");
+        return;
+    }
+    
+    if(!int.TryParse(value, out var numCtx) || numCtx <= 0)
+    {
+        Terminal.WriteLine("Invalid context size.");
+        Terminal.WriteLine("Context size must be a positive integer.");
         return;
     }
 
@@ -337,7 +357,7 @@ static void HandleSetSystemPromptCommand(
     ChatOptions chatOptions,
     string value)
 {
-    if (string.IsNullOrWhiteSpace(value))
+    if (value is "default")
     {
         chatOptions.Instructions = null;
         Terminal.WriteLine("Request system prompt cleared.");
@@ -418,10 +438,6 @@ static async Task<int> LoopAsync(
                             chatOptions, 
                             numCtx);
                         continue top;
-                    case UnknownCommand(var commandName):
-                        Terminal.WriteMarkupLine(
-                            $"Unknown command [bold]{commandName}[/].");
-                        continue top;
                     case ShowSystemPromptCommand:
                         await HandleShowSystemPromptCommand(
                             ollama, 
@@ -439,8 +455,15 @@ static async Task<int> LoopAsync(
                             chatOptions, 
                             cancellationToken);
                         continue top;
+                    case UnknownCommand(var commandName):
+                        Terminal.WriteMarkupLine(
+                            $"Unknown command [bold]{commandName}[/].");
+                        continue top;
                     case EmptyCommand:
                         continue top;
+                    case var _:
+                        // Unmatched commands are a programming error.
+                        throw new InvalidOperationException($"Unknown command: {cmd}");
                 }
             }
             
@@ -487,7 +510,7 @@ static async Task<int> LoopAsync(
         }
         catch (HttpRequestException ex)
         {
-            HandleUnexpectedAnswer(ex);
+            HandleUnexpectedAnswer(ex, chatOptions);
         }
         catch (TaskCanceledException ex) when (ex.InnerException is TimeoutException)
         {
@@ -607,25 +630,25 @@ internal record struct RawCommand(
 
 internal record struct UnknownCommand(string CommandName);
 
-internal record struct ExitCommand();
+internal record struct ExitCommand;
 
-internal record struct EmptyCommand();
+internal record struct EmptyCommand;
 
-internal record struct HistoryCommand();
+internal record struct HistoryCommand;
 
-internal record struct ShowModelsCommand();
+internal record struct ShowModelsCommand;
 
 internal record struct SetModelCommand(string ModelName);
 
-internal record struct ShowContextCommand();
+internal record struct ShowContextCommand;
 
 internal record struct SetContextCommand(string Context);
 
-internal record struct ShowSystemPromptCommand();
+internal record struct ShowSystemPromptCommand;
 
 internal record struct SetSystemPromptCommand(string Prompt);
 
-internal record struct ShowParametersCommand();
+internal record struct ShowParametersCommand;
 
 internal union Command(
     UnknownCommand,

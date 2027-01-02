@@ -70,7 +70,7 @@ Settings last as long as the program runs. Saving them comes later, if you miss 
 - [x] You can change all three without rebuilding
 - [x] You can set the context size and system prompt back to "not set"
 - [x] A custom model keeps its own settings if you change nothing
-- [x] Wrong input gives a clear message and changes nothing
+- [ ] Wrong input gives a clear message and changes nothing
 - [ ] You have chosen a context size for the desktop, based on measurements
 - [x] The build gives no warnings
 - [ ] The code and this entry are committed
@@ -390,18 +390,18 @@ Request context size set to 32.
 ```
 I proceed talking like normal in turn 5.
 | Turn | First thought | First text | Note | Context |
-|------|---------------------|---------------------|-------|---------|
-| 5    | 14s                | 22s                 | Cold | 32 |
+|------|-----------------------|------------------|-------|---------|
+| 5    | 14 s                | 22 s                 | Cold | 32 |
 
 And in turn 6 I ask her to remember another word, "blueberry" this time.
 | Turn | First thought | First text | Note | Context |
-|------|---------------------|---------------------|-------|---------|
-| 6    | 446s                | 9s                 |  | 32 |
+|------|-----------------------|------------------|-------|---------|
+| 6    | 446 ms                | 9 s                 |  | 32 |
 
 I chat for one turn.
 | Turn | First thought | First text | Note | Context |
-|------|---------------------|---------------------|-------|---------|
-| 7    | 397s                | 8s                 |  | 32 |
+|------|-----------------------|-----------------|-------|---------|
+| 7    | 397 ms                | 8 s                 |  | 32 |
 
 And I ask her to remember. She utterly fails. Although she manages to weasel her way out with a decent response. It's clear she totally forgot about "blueberry".
 
@@ -413,6 +413,16 @@ Request context size set to 8192.
 Context size is 8192 (chat properties).
 ```
 I tell her to remember two words this time and then proceed to chat with her about unrelated topics. Then, after another 4 turns I ask her to remember the two words. She did perfectly. So I'm feeling quite confident in my hypothesis that `num_ctx` affects the fact **how much** a model can remember of the conversation.
+
+### Context size
+This is still not a completely settled issue. I'm not sure in what order to evaluate the possible origins of context size. Querying the context size via `LoadRunningModels` is more accurate, but we need to unload models, or wait on the Ollama unload timeout in order to see the new values. 
+
+Currently, we have this sequence:
+1. Query for running models, report its value if it's running.
+2. Check `ChatOptions.AdditionalProperties` (awkward).
+3. Use Ollama's `ShowModelAsync` API and go via the `Parameters` string (even more awkward).
+4. Check the environment. Note that this is the **Clio CLI** environment, not necessarily Ollama's environment. 
+5. Give up and try to give some kind of helpful "look here" message.
 
 ### Building and testing `system` commands
 This was probably the easiest of the bunch. I added a `/system` command that just shows the currently active system prompt (and its source). And we can now set the prompt as well. I just concatenate all the extra arguments and pretend it's a coherent system message. It seems to work well. 
@@ -433,6 +443,14 @@ And yes, overriding the system prompt via the `Instructions` property completely
 ## Random
 * I'm glad I implemented the `/show-parameters` command. I might extend/generalize (to show more info) it or implement similar commands in the future to show particular groups of metadata about the model.
 * Sadly no slender leg shenanigans this time around. Hopefully next time!
+
+Hah, the Hugging Face obsession, thank you for sharing that little secret, that was very witty, insightful and I really appreciate you pointing it out!
+```
+> /system default
+Request system prompt cleared.
+> /system
+You are a helpful AI assistant named SmolLM, trained by Hugging Face
+```
 
 ## Next
 
