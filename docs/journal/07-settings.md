@@ -83,7 +83,7 @@ After finishing the `/model` commands (list models, set model) I tried testing i
 
 > Before starting this test I did a few canceled requests with Qwen. So I suspect both her and Smoll were loaded when we do the first switch further down below.
 
-We start with our hilariously incapable friend `smollm2:135m`. Keeping with the overal theme of these journals, we ask it for a sentence about a bird. It starts of decently well (but of course, we already know this won't last long).
+We start with our hilariously incapable friend `smollm2:135m`. Keeping with the theme of these journals, we ask it for a sentence about a bird. It starts of decently well (but of course, we already know this won't last long).
 ```
 > /model smollm2:135m
 Model set to smollm2:135m
@@ -249,7 +249,7 @@ Duration      : 56 seconds, 223 milliseconds
 I think at this point we can at least conclude that Qwen is pretty capable of responding, even if given a chat history that might be contaminated. I think another conclusion we can draw is that it is probably folly to think that `smollm2:135m` can last more than a few turns before going insane.
 
 ### Building and testing `context` commands
-While setting the conquest per request is easy enough, obtain an accurate value for which value is used at runtime turns out to be more complicated than I hoped for. `Microsoft.Entensions.AI` has no dedicated API. We have to resort to using `ChatOptions.AdditionalProperties`. To be honest, the `OllamaSharp` interface is arguably worse.
+While setting the context size per request is easy enough, obtaining the real value which is used at runtime turns out to be more complicated than I hoped for. `Microsoft.Entensions.AI` has no dedicated API. We have to resort to using `ChatOptions.AdditionalProperties`. To be honest, the `OllamaSharp` interface is arguably worse.
 
 I'm currently trying to get the value that is baked into the model file. My first instinct was to go for the `ShowModelAsync` API since I remember seeing that value in there when using `ollama show <modelname>`. If I thought using `AdditionalProperties` was not too ergonomic, this gave me a somewhat rude awakening. Using the `IOllamaApiInterface`:
 ```
@@ -427,7 +427,7 @@ Currently, we have this sequence:
 ### Building and testing `system` commands
 This was probably the easiest of the bunch. I added a `/system` command that just shows the currently active system prompt (and its source). And we can now set the prompt as well. I just concatenate all the extra arguments and pretend it's a coherent system message. It seems to work well. 
 
-And yes, overriding the system prompt via the `Instructions` property completely changes the personality of the model. I was able to test out various personalities using the `clio:latest` model and just overwriting her prompt. She completely forgot who she was and basically started behaving like a default `gemma4b:e4b` model (inline with the request-based system prompt).
+And yes, overriding the system prompt via the `Instructions` property completely changes the personality of the model. I was able to test out various personalities using the `clio:latest` model and just overwriting her prompt. She completely forgot who she was and basically started behaving like a default `gemma4:e4b` model (inline with the request-based system prompt).
 
 ## What I learned
 * I had to investigate a little bit on how to get/set the `num_ctx` value. The `Microsoft.Extensions.AI` has no dedicated API for this. Turns out we can use `ChatOptions.AdditionalProperties` in conjunction with the `AddOllamaOptions`.
