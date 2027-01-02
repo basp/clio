@@ -29,32 +29,48 @@ Clio is last, so it always wins. That is why it has to be able to say nothing (d
 
 ## To do
 
-Build it in three parts, and commit after each one.
+> Updated after building it. The first version used `SelectionPrompt` to pick a model. That prompt opens a dropdown, and dropdowns only work in full screen. Typed commands turned out simpler, and all three settings now work the same way.
+
+Build it in parts, and commit after each one.
+
+**The commands**
+
+1. Turn a line that starts with `/` into a typed command. A `Command` is a union of all possible commands, so each one carries exactly the data it needs.
+2. Make sure a command never reaches the model, not even a misspelled one.
 
 **Part 1: the model**
 
-1. Replace the `model` constant by a value that can change. The error messages use it too.
-2. Add a `/model` command that lists the installed models and lets you pick one. `SelectionPrompt` from `XenoAtom.Terminal.UI.Prompts` does the picking. Esc throws `OperationCanceledException`, and should leave everything as it was.
+3. `/model` lists the installed models. `/model <name>` switches, if that model exists.
+4. Show the current model in the error messages, and not the one Clio started with.
 
-Listing models is an Ollama matter, so it needs an `OllamaApiClient` and not an `IChatClient` (decision 2). Keep the two apart.
+Listing models is an Ollama matter, so it needs an `IOllamaApiClient` and not an `IChatClient` (decision 2). One `OllamaApiClient` is both, and `LoopAsync` receives it as two separate parameters.
 
 **Part 2: the context size**
 
-3. Add a `/context` command, for example `/context 16384`. Set it with `AddOllamaOption(OllamaOption.NumCtx, ...)` on the `ChatOptions`.
-4. Without a number, show the current value, or say that Ollama and the model decide.
+5. `/context <number>` sets the size, with `AddOllamaOption(OllamaOption.NumCtx, ...)` on the `ChatOptions`.
+6. `/context` shows the current value and where it comes from: the request, the Modelfile or the environment variable. If none of them says anything, Ollama decides.
 
 **Part 3: the system prompt**
 
-5. Add a `/system` command. Put the text in `ChatOptions.Instructions`. OllamaSharp sends it as a system message, and it stays out of your message list.
-6. Make it possible to go back to "not set", for both the context size and the system prompt.
-7. Update the status in the README.
+7. `/system <text>` sets the system prompt, in `ChatOptions.Instructions`. OllamaSharp sends it as a system message, and it stays out of your message list.
+8. `/system` shows the current prompt and where it comes from.
+
+**Going back to "not set"**
+
+9. `/context default` and `/system default` clear the setting, so that the Modelfile counts again. Anything else that is not valid gives a message and changes nothing.
+
+**Finally**
+
+10. Update the status in the README.
+
+An extra that came out of building this: `/show-parameters` shows the parameters in the Modelfile.
 
 Settings last as long as the program runs. Saving them comes later, if you miss it.
 
 ## Questions to answer while building
 
 - Should the conversation continue when you change the model, or start again?
-- There are now at least six commands. When does the row of `if` statements become a problem, and is it one already? (decision 5)
+- The row of `if` statements became a parser with typed commands. Was that worth it at this size? (decision 5)
 - What should happen with `/contxt 16384`? Should the model see that?
 
 ## Try to break it
